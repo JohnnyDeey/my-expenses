@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
     if ('caches' in window) {
       caches.keys().then(function(keys) {
         keys.forEach(function(key) {
-          if (!key.startsWith('mel-v2.18.9')) {
+          if (!key.startsWith('mel-v2.19.1')) {
             caches.delete(key);
             console.log('Deleted old cache:', key);
           }
@@ -19016,7 +19016,7 @@ function toggleAppTheme() {
   }
 })();
 
-var APP_VERSION = '2.18.9';
+var APP_VERSION = '2.19.1';
 // Dynamically update all version displays
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('#app-version-display').forEach(function(el) {
@@ -23600,7 +23600,7 @@ syncInit();
   function detected(e, side, bc){
     if (bankEntry(e, side)) return false;
     var c = String(e.category || ''), d = String(e.desc || '');
-    if (side === 'exp') { var rp = /\brepa(y|id|ying|yment)s?\b/i.test(d); if (bc[nrm(c)] && (/santander|pr[eé]stamo|liquidaci|\bbank\b/i.test(d) || !(RX.test(d) || rp))) return false; return RX.test(d) || rp || /\blend|\blent\b|personal loan/i.test(c); }
+    if (side === 'exp') { var rp = /\brepa(y|id|ying|yment)s?\b/i.test(d), amt = +e.amount || 0; if (nrm(c) === nrm('Loan interest & fees')) return false; var bankPay = bc[nrm(c)] && bankLoans().some(function(L){ return Math.abs(amt - (+L.payment || 0)) < 0.02 || (L.extras || []).some(function(x){ return Math.abs(amt - (+x.amount || 0)) < 0.02; }); }); if (bankPay || (bc[nrm(c)] && !(RX.test(d) || rp))) return false; return RX.test(d) || rp || /\blend|\blent\b|personal loan/i.test(c); }
     if (bc[nrm(c)]) return false;
     return /loan/i.test(c) || RX.test(d);
   }
@@ -23730,8 +23730,8 @@ syncInit();
     if (!v) { v = document.createElement('div'); v.id = 'pl-view'; v.style.display = 'none'; p.appendChild(v); }
     loadOff(); pull();
     var bc = bankCats();
-    var inc = realInc().filter(function(e){ return detected(e, 'inc', bc); });
-    var exp = realExp().filter(function(e){ return detected(e, 'exp', bc); });
+    var inc = realInc().filter(function(e){ return detected(e, 'inc', bc); }).concat(window.melPLStore ? melPLStore('in') : []);
+    var exp = realExp().filter(function(e){ return detected(e, 'exp', bc); }).concat(window.melPLStore ? melPLStore('out') : []);
     var curs = {}; inc.concat(exp).forEach(function(e){ curs[e.currency || 'EUR'] = 1; });
     var cl = Object.keys(curs).sort();
     if (!CUR || !curs[CUR]) CUR = curs.EUR ? 'EUR' : (cl[0] || 'EUR');
@@ -27868,6 +27868,46 @@ function closeTop(){var o=overlays();if(!o.length)return false;var top=o.sort(fu
 function handle(){if(closeTop())return 'stay';if(Date.now()-last<2000)return 'exit';last=Date.now();try{showToast('Press back again to exit')}catch(e){}return 'stay'}
 var App=Capacitor.Plugins&&Capacitor.Plugins.App;if(App&&App.addListener){App.addListener('backButton',function(){if(handle()==='exit')App.exitApp()});return}
 history.pushState({mel:1},'');window.addEventListener('popstate',function(){if(handle()==='exit'){history.back();return}history.pushState({mel:1},'')});})();
+
+(function(){
+function uid(){return (typeof _userId!=='undefined'&&_userId)||''}
+function live(){return typeof _db!=='undefined'&&_db&&uid()&&typeof userCol==='function'}
+function K(){return 'mel_personal_'+uid()}
+function key(e){return e.id!=null&&e.id!==''?'id:'+e.id:'k:'+[e.date,e.desc,e.amount,e.currency].join('|')}
+function get(){try{var s=JSON.parse(localStorage.getItem(K())||'null');if(s&&s.in&&s.out)return s}catch(e){}return{in:[],out:[],u:0}}
+function put(s){s.u=Date.now();try{localStorage.setItem(K(),JSON.stringify(s))}catch(e){}if(live())userCol('ui').doc('personal_ledger').set(s).catch(function(e){console.warn('Personal save',e)})}
+function uni(a,b){var m={},o=[];a.concat(b).forEach(function(e){var k=key(e);if(!m[k]){m[k]=1;o.push(e)}});return o}
+window.melPLStore=function(side){var s=get();return(side==='in'?s.in:s.out).slice()};
+var pulled='';function pull(){if(!live()||pulled===uid())return;pulled=uid();userCol('ui').doc('personal_ledger').get().then(function(d){if(!d.exists){var l=get();if(l.in.length||l.out.length)put(l);return}var r=d.data()||{},l=get(),m={in:uni(l.in,r.in||[]),out:uni(l.out,r.out||[]),u:Math.max(l.u||0,r.u||0),auto:(l.auto||r.auto)?1:0};if(m.auto)try{localStorage.setItem('mel_pl_auto','1')}catch(e){}var ch=m.in.length!==l.in.length||m.out.length!==l.out.length;try{localStorage.setItem(K(),JSON.stringify(m))}catch(e){}if(m.in.length!==(r.in||[]).length||m.out.length!==(r.out||[]).length)put(m);if(ch)try{plRender(true)}catch(e){}}).catch(function(e){console.warn('Personal load',e)})}
+function bankFee(e){try{return (JSON.parse(localStorage.getItem('mel_loans_'+uid()))||[]).some(function(L){if((e.currency||'EUR')!==(L.currency||'EUR')||!L.first||!e.date)return false;var d=(new Date(e.date+'T00:00:00')-new Date(L.first+'T00:00:00'))/864e5;return d>=-45&&d<=0&&Math.abs((+e.amount||0)-(+L.fee||0))<0.02})}catch(x){return false}}
+function found(){if(typeof melPersonalOnlyInc!=='function'||typeof melPersonalOnlyExp!=='function')return null;var ri=JSON.parse(localStorage.getItem(getIncKey())||'[]'),re=JSON.parse(localStorage.getItem('expense_ledger')||'[]'),ki=new Set(melPersonalOnlyInc(ri)),ke=new Set(melPersonalOnlyExp(re));return{ri:ri,re:re,mi:ri.filter(function(e){return !ki.has(e)}),me:re.filter(function(e){return !ke.has(e)&&!bankFee(e)})}}
+async function move(f){var saveInc=['saveIncomeData','saveIncData','saveIncome'].filter(function(n){return typeof window[n]==='function'})[0];if(!saveInc)return 0;var s=get();s.in=uni(s.in,f.mi);s.out=uni(s.out,f.me);put(s);var gi=new Set(f.mi),ge=new Set(f.me);window[saveInc](f.ri.filter(function(e){return !gi.has(e)}));saveData(f.re.filter(function(e){return !ge.has(e)}));try{await syncPushNow()}catch(e){}try{syncIncomeToFirebase()}catch(e){}try{plRender(true)}catch(e){}return f.mi.length+f.me.length}
+window.melPLMoveNow=async function(){var f=found();if(!f)return console.log('Personal loans module not loaded');console.log('Money in → Personal ('+f.mi.length+'):');console.table(f.mi.map(function(e){return{date:e.date,desc:e.desc,amount:e.amount+' '+e.currency,category:e.category}}));console.log('Money out → Personal ('+f.me.length+'):');console.table(f.me.map(function(e){return{date:e.date,desc:e.desc,amount:e.amount+' '+e.currency,category:e.category}}));
+if(!f.mi.length&&!f.me.length)return console.log('Nothing to move');if(!(window.melAsk?await melAsk('Move '+f.mi.length+' income and '+f.me.length+' expense entries to the Personal loans tab, out of your Income and Expenses? From now on new loan entries move there automatically.'):confirm('Move?')))return console.log('Cancelled');var n=await move(f);try{localStorage.setItem('mel_pl_auto','1')}catch(e){}var s2=get();s2.auto=1;put(s2);console.log('Moved '+n+' entries to Personal loans')};
+var busy=false;async function auto(){if(busy||!live())return;pull();if(localStorage.getItem('mel_pl_auto')!=='1')return;var f=found();if(!f||(!f.mi.length&&!f.me.length))return;busy=true;try{var n=await move(f);if(n)try{showToast(n+' loan entr'+(n===1?'y':'ies')+' moved to Personal')}catch(e){}}finally{busy=false}}
+setTimeout(auto,6000);setInterval(auto,300000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(auto,1500)});window.melPLAuto=auto;})();
+
+(function(){var st=document.createElement('style');st.textContent='.pd-kpi{min-width:0!important}.pd-kpi b{font-size:clamp(.78rem,3.3vw,1rem)!important;letter-spacing:-.2px;white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}.pd-t tbody td:first-child{cursor:pointer}.pd-t td:nth-child(2){cursor:text!important}.pd-t td small{cursor:pointer}#mel-pe{position:fixed;z-index:100002;width:min(280px,calc(100vw - 24px));background:var(--paper);border:1.5px solid var(--border);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:10px;font-family:"DM Mono",monospace}#mel-pe .t{font-size:.64rem;color:var(--muted);margin-bottom:6px}#mel-pe input,#mel-pe textarea{width:100%;box-sizing:border-box;padding:7px 8px;border:1.5px solid var(--border);border-radius:8px;background:var(--paper2);color:var(--ink);font-family:inherit;font-size:.78rem}#mel-pe textarea{min-height:70px;resize:vertical;font-family:"DM Sans",sans-serif}#mel-pe .b{display:flex;gap:6px;margin-top:8px;justify-content:flex-end}#mel-pe button{padding:6px 12px;border-radius:8px;font-family:inherit;font-size:.72rem;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--paper2);color:var(--ink)}#mel-pe .s{border-color:rgba(138,109,31,.45);background:linear-gradient(180deg,#fff8e6,#f0dfb4);color:#8a6d1f;box-shadow:0 2px 0 #b8922f}';document.head.appendChild(st);
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
+function num(t){var n=parseFloat(String(t).replace(/[^\d.\-]/g,''));return isNaN(n)?null:n}
+function iso(t){var m=String(t).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(!m)return'';var y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}
+function uid(){return (typeof _userId!=='undefined'&&_userId)||''}
+function PK(){return 'mel_personal_'+uid()}
+function locate(tr){var td=tr.children;if(td.length<4)return null;var date=iso(td[0].textContent),dc=td[1],desc=(dc.getAttribute('title')||(dc.firstChild&&dc.firstChild.textContent)||'').trim(),inA=num(td[2].textContent),outA=num(td[3].textContent),isIn=inA!=null&&inA!==0,amt=isIn?inA:outA;
+function match(i){return i.date===date&&String(i.desc||'').trim()===desc&&(amt==null||Math.abs(Math.abs(+i.amount)-amt)<0.01)}
+var st=null;try{st=JSON.parse(localStorage.getItem(PK())||'null')}catch(e){}if(st){var arr=isIn?st.in:st.out,h=(arr||[]).filter(match)[0];if(h)return{where:'store',it:h,data:st,isIn:isIn,desc:desc}}
+var raw=JSON.parse(localStorage.getItem(isIn?getIncKey():'expense_ledger')||'[]'),h2=raw.filter(match)[0];return h2?{where:'ledger',it:h2,data:raw,isIn:isIn,desc:desc}:null}
+function save(L){if(L.where==='store'){L.data.u=Date.now();localStorage.setItem(PK(),JSON.stringify(L.data));try{if(typeof _db!=='undefined'&&_db&&uid())userCol('ui').doc('personal_ledger').set(L.data)}catch(e){}}else if(L.isIn){var sv=['saveIncomeData','saveIncData','saveIncome'].filter(function(f){return typeof window[f]==='function'})[0];if(sv)window[sv](L.data);try{syncIncomeToFirebase()}catch(e){}}else{saveData(L.data);try{syncPush()}catch(e){}}try{plRender(true)}catch(e){}}
+function close(){var x=document.getElementById('mel-pe');if(x){if(x._cc)x._cc.remove();x.remove()}}
+function open(cell,field){close();var tr=cell.closest('tr'),L=locate(tr);if(!L){try{showToast('Entry not found')}catch(e){}return}
+var cur=field==='desc'?L.it.desc:(L.it.category||''),p=document.createElement('div');p.id='mel-pe';p.innerHTML='<div class="t">'+(field==='desc'?'Edit description':'Edit category · '+esc(L.desc))+'</div>'+(field==='desc'?'<textarea>'+esc(cur)+'</textarea>':'<input value="'+esc(cur)+'" autocomplete="off">')+'<div class="b"><button class="c">Cancel</button><button class="s">Save</button></div>';document.body.appendChild(p);
+var r=cell.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight,vh=window.visualViewport?visualViewport.height:innerHeight,top=r.bottom+6;if(top+h>vh-8)top=Math.max(8,r.top-h-6);p.style.left=Math.max(12,Math.min(r.left,innerWidth-w-12))+'px';p.style.top=top+'px';
+var inp=p.querySelector('input,textarea');if(field==='cat'&&window.melCatCombo){var cs={};try{getAllCategories().forEach(function(c){cs[c]=1})}catch(e){}(L.data.in?L.data.in.concat(L.data.out):L.data).forEach(function(i){if(i.category)cs[i.category]=1});p._cc=melCatCombo(inp,Object.keys(cs).sort())}
+setTimeout(function(){inp.focus();inp.select()},30);
+function ok(){var v=inp.value.trim();if(!v||v===cur){close();return}var L2=locate(tr);if(!L2){close();return}if(field==='desc')L2.it.desc=v;else L2.it.category=v;save(L2);close();try{showToast(field==='desc'?'Description saved':'Category → '+v)}catch(e){}}
+p.querySelector('.s').onclick=ok;p.querySelector('.c').onclick=close;inp.addEventListener('keydown',function(e){if(e.key==='Enter'&&(field!=='desc'||!e.shiftKey)){e.preventDefault();ok()}else if(e.key==='Escape')close()})}
+window.addEventListener('click',function(e){var p=document.getElementById('mel-pe');if(p&&(p.contains(e.target)||(p._cc&&p._cc.contains(e.target))))return;var td=e.target.closest&&e.target.closest('.pd-t tbody td');if(!td){if(p)close();return}var tds=td.parentElement.children,ix=[].indexOf.call(tds,td);if(tds.length<4)return;e.stopPropagation();e.preventDefault();
+if(e.target.closest('small'))open(td,'cat');else if(ix===1)open(td,'desc');else if(ix===0)tds[1].classList.toggle('full')},true);})();
 </script>
 </body>
 </html>
