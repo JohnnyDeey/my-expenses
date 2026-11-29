@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
     if ('caches' in window) {
       caches.keys().then(function(keys) {
         keys.forEach(function(key) {
-          if (!key.startsWith('mel-v2.19.4')) {
+          if (!key.startsWith('mel-v2.19.6')) {
             caches.delete(key);
             console.log('Deleted old cache:', key);
           }
@@ -19016,7 +19016,7 @@ function toggleAppTheme() {
   }
 })();
 
-var APP_VERSION = '2.19.4';
+var APP_VERSION = '2.19.6';
 // Dynamically update all version displays
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('#app-version-display').forEach(function(el) {
@@ -23419,7 +23419,7 @@ syncInit();
         load();
         var A = ST.periods[0], last = ST.periods[ST.periods.length - 1], n = span(A.from, A.to);
         if (ST.periods.length >= 6) return;
-        if (kind === 'year') ST.periods.push({ from: shiftYears(last.from, -1), to: shiftYears(last.to, -1) });
+        if (kind === 'year') { var f0 = ST.periods[0], k = 1; while (ST.periods.some(function(p){ return p.from === shiftYears(f0.from, -k); })) k++; ST.periods.push({ from: shiftYears(f0.from, -k), to: shiftYears(f0.to, -k) }); }
         else if (kind === 'month') ST.periods.push({ from: shiftMonths(last.from, -1), to: shiftMonths(last.to, -1) });
         else if (kind === 'prev') ST.periods.push({ from: shiftDays(last.from, -n), to: shiftDays(last.from, -1) });
         else {
@@ -27010,7 +27010,8 @@ input[placeholder^="Search name"]{ flex:1 1 160px; min-width:0 !important; width
     return { T: T, R: R };
   }
   function cats(){ try { return window.getAllCategories(); } catch(e) { return [DEF_CAT]; } }
-  function qualifies(t){ return t && t.status !== 'planned' && t.date && t.date >= CUTOFF; }
+  function tdate(t){ if (t.date) return t.date; if (t.status === 'planned' || !t.u) return ''; var d = new Date(t.u); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function qualifies(t){ return t && t.status !== 'planned' && tdate(t) && tdate(t) >= CUTOFF; }
   function descOf(t, r){ return (r && r.name) || 'Unknown'; }
   function learned(exps, rid, tmap){
     var best = null;
@@ -27041,7 +27042,7 @@ input[placeholder^="Search name"]{ flex:1 1 160px; min-width:0 !important; width
       var t = T[tid], src = 'trf:' + tid, e = bySrc[src];
       if (!t) { if (deleted[tid] && e) { e._drop = 1; rem++; } return; }
       if (!qualifies(t)) { if (e) { e._drop = 1; rem++; if (e.category) pend[tid] = e.category; } return; }   // keep its category for when it is sent again
-      var want = { date: t.date, desc: descOf(t, R[t.rid]), amount: t.amount, currency: 'NGN' };
+      var want = { date: tdate(t), desc: descOf(t, R[t.rid]), amount: t.amount, currency: 'NGN' };
       if (!e) {
         e = { id: Date.now() + Math.random(), date: want.date, desc: want.desc, amount: want.amount, currency: 'NGN', category: catFor(tid, t.rid, exps, T), src: src };
         exps.push(e); bySrc[src] = e; added++;
