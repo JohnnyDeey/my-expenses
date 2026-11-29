@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
     if ('caches' in window) {
       caches.keys().then(function(keys) {
         keys.forEach(function(key) {
-          if (!key.startsWith('mel-v2.19.1')) {
+          if (!key.startsWith('mel-v2.19.3')) {
             caches.delete(key);
             console.log('Deleted old cache:', key);
           }
@@ -19016,7 +19016,7 @@ function toggleAppTheme() {
   }
 })();
 
-var APP_VERSION = '2.19.1';
+var APP_VERSION = '2.19.3';
 // Dynamically update all version displays
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('#app-version-display').forEach(function(el) {
@@ -27908,6 +27908,10 @@ function ok(){var v=inp.value.trim();if(!v||v===cur){close();return}var L2=locat
 p.querySelector('.s').onclick=ok;p.querySelector('.c').onclick=close;inp.addEventListener('keydown',function(e){if(e.key==='Enter'&&(field!=='desc'||!e.shiftKey)){e.preventDefault();ok()}else if(e.key==='Escape')close()})}
 window.addEventListener('click',function(e){var p=document.getElementById('mel-pe');if(p&&(p.contains(e.target)||(p._cc&&p._cc.contains(e.target))))return;var td=e.target.closest&&e.target.closest('.pd-t tbody td');if(!td){if(p)close();return}var tds=td.parentElement.children,ix=[].indexOf.call(tds,td);if(tds.length<4)return;e.stopPropagation();e.preventDefault();
 if(e.target.closest('small'))open(td,'cat');else if(ix===1)open(td,'desc');else if(ix===0)tds[1].classList.toggle('full')},true);})();
+(function(){var st=document.createElement('style');st.textContent='.pd-kpi small{display:none!important}.pd-kpi b{font-size:1.05rem!important;letter-spacing:0!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;display:block}.pd-kpi>span:first-child::before{font-family:system-ui,"Segoe UI Symbol","Noto Sans Symbols 2",sans-serif;font-weight:700;font-size:1.05rem;margin-right:6px;vertical-align:-1px}.pd-kpis .pd-kpi:nth-child(1)>span:first-child::before{content:"⟸";color:#2e8b57}.pd-kpis .pd-kpi:nth-child(2)>span:first-child::before{content:"⟹";color:#c0392b}.pd-kpis .pd-kpi:nth-child(3)>span:first-child::before{content:"⟺";color:#c8962e}.pd-kpis .pd-kpi:nth-child(1){border-top-color:#2e8b57!important}.pd-kpis .pd-kpi:nth-child(2){border-top-color:#c0392b!important}.pd-kpis .pd-kpi:nth-child(3){border-top-color:#c8962e!important}@media (max-width:560px){.pd-kpis{display:grid!important;grid-template-columns:1fr!important;gap:6px!important}.pd-kpis .pd-kpi{display:flex!important;align-items:center;justify-content:space-between;padding:8px 12px!important;border-top-width:0!important;border-left:4px solid!important}.pd-kpis .pd-kpi:nth-child(1){border-left-color:#2e8b57!important}.pd-kpis .pd-kpi:nth-child(2){border-left-color:#c0392b!important}.pd-kpis .pd-kpi:nth-child(3){border-left-color:#c8962e!important}.pd-kpi>span:first-child{font-size:.62rem}.pd-kpi b{font-size:1rem!important;text-align:right}}';document.head.appendChild(st);})();
+(function(){function svg(p,c){return 'url("data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 16'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='"+c[0]+"'/><stop offset='1' stop-color='"+c[1]+"'/></linearGradient></defs><path d='"+p+"' fill='none' stroke='rgba(0,0,0,.18)' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round' transform='translate(0 1)'/><path d='"+p+"' fill='none' stroke='url(%23g)' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>").replace(/%2523/g,'%23')+'")'}
+var IN=svg('M23 8H4M10 2L3.5 8 10 14',['#43b06f','#2a7a4b']),OUT=svg('M3 8h19M16 2l6.5 6L16 14',['#e0574a','#a93226']),DIF=svg('M6 8h14M9.5 3L4 8l5.5 5M16.5 3L22 8l-5.5 5',['#e3b44e','#a87a16']);
+var st=document.createElement('style');st.textContent='.pd-kpis .pd-kpi>span:first-child::before{content:""!important;display:inline-block;width:24px;height:15px;margin-right:6px;vertical-align:-3px;background:no-repeat center/contain}.pd-kpis .pd-kpi:nth-child(1)>span:first-child::before{background-image:'+IN+'}.pd-kpis .pd-kpi:nth-child(2)>span:first-child::before{background-image:'+OUT+'}.pd-kpis .pd-kpi:nth-child(3)>span:first-child::before{background-image:'+DIF+'}.pd-kpi b{font-family:"DM Mono",monospace!important;font-weight:500!important;font-size:.92rem!important}@media (max-width:560px){.pd-kpi b{font-size:.86rem!important}}';document.head.appendChild(st);})();
 </script>
 </body>
 </html>
