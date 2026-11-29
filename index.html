@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
     if ('caches' in window) {
       caches.keys().then(function(keys) {
         keys.forEach(function(key) {
-          if (!key.startsWith('mel-v2.18.8')) {
+          if (!key.startsWith('mel-v2.18.9')) {
             caches.delete(key);
             console.log('Deleted old cache:', key);
           }
@@ -6417,18 +6417,19 @@ function parseInput() {
   var symList = Object.keys(SYM_MAP).map(function(s){
     return (/^[A-Za-z]/.test(s)?'(?<![A-Za-z])':'') + s.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
   }).join('|');
-  var curAmtRe = new RegExp('^(.*?)\\s*[:\\.\\u2026;]?\\s*('+symList+')\\s*([\\d,]+\\.?\\d*)\\s*$');
+    var curAmtRe = new RegExp('^(.*?)\\s*[:\\.\\u2026;]?\\s*(-?)('+symList+')\\s*(-?[\\d,]+\\.?\\d*)\\s*$');
 
-  // Extract currency+amount from the END of a string
+  // Extract currency+amount from the END of a string (a minus next to the symbol or number = refund)
   // Returns {desc, amtStr, currency} or null
   function extractCurAmt(s) {
     var m = s.match(curAmtRe);
     if (m) {
-      var sym = m[2];
+      var sym = m[3];
+      var neg = (m[2] === '-') !== (m[4].charAt(0) === '-');
       return {
         desc: m[1].trim().replace(/[:\s;]+$/, '').trim(),
-        amtStr: m[3].replace(/,/g, ''),
-                currency: (window.melActivateCur ? melActivateCur(SYM_MAP[sym] || 'NGN') : (SYM_MAP[sym] || 'NGN'))
+        amtStr: (neg ? '-' : '') + m[4].replace(/^-/, '').replace(/,/g, ''),
+        currency: (window.melActivateCur ? melActivateCur(SYM_MAP[sym] || 'NGN') : (SYM_MAP[sym] || 'NGN'))
       };
     }
     return null;
@@ -19015,7 +19016,7 @@ function toggleAppTheme() {
   }
 })();
 
-var APP_VERSION = '2.18.8';
+var APP_VERSION = '2.18.9';
 // Dynamically update all version displays
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('#app-version-display').forEach(function(el) {
@@ -23599,7 +23600,7 @@ syncInit();
   function detected(e, side, bc){
     if (bankEntry(e, side)) return false;
     var c = String(e.category || ''), d = String(e.desc || '');
-    if (side === 'exp') { if (bc[nrm(c)]) return false; return RX.test(d) || /\blend|\blent\b|personal loan/i.test(c); }
+    if (side === 'exp') { var rp = /\brepa(y|id|ying|yment)s?\b/i.test(d); if (bc[nrm(c)] && (/santander|pr[eé]stamo|liquidaci|\bbank\b/i.test(d) || !(RX.test(d) || rp))) return false; return RX.test(d) || rp || /\blend|\blent\b|personal loan/i.test(c); }
     if (bc[nrm(c)]) return false;
     return /loan/i.test(c) || RX.test(d);
   }
