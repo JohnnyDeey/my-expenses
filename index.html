@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
     if ('caches' in window) {
       caches.keys().then(function(keys) {
         keys.forEach(function(key) {
-          if (!key.startsWith('mel-v2.19.6')) {
+          if (!key.startsWith('mel-v2.19.7')) {
             caches.delete(key);
             console.log('Deleted old cache:', key);
           }
@@ -19016,7 +19016,7 @@ function toggleAppTheme() {
   }
 })();
 
-var APP_VERSION = '2.19.6';
+var APP_VERSION = '2.19.7';
 // Dynamically update all version displays
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('#app-version-display').forEach(function(el) {
@@ -27916,6 +27916,23 @@ var st=document.createElement('style');st.textContent='.pd-kpis .pd-kpi>span:fir
 (function(){function fix(){[].forEach.call(document.querySelectorAll('.pd-t tfoot tr'),function(tr){var c=tr.children[0];if(!c||c.colSpan<2||c._melFix)return;var n=(c.textContent.match(/\d+/)||[''])[0];c.colSpan=1;c.textContent='Total'+(n?' · '+n:'');c._melFix=1;var e=document.createElement('td');tr.insertBefore(e,c.nextSibling)})}
 var st=document.createElement('style');st.textContent='.pd-t tfoot td:first-child{white-space:nowrap;font-size:.6rem!important}';document.head.appendChild(st);
 var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(fix,30)}).observe(document.body,{childList:true,subtree:true});setTimeout(fix,800);})();
+
+(function(){var K='mel_bank_names',pulled='';
+function get(){try{return JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){return{}}}
+function live(){return typeof _db!=='undefined'&&_db&&typeof _userId!=='undefined'&&_userId&&typeof userCol==='function'}
+function put(m){try{localStorage.setItem(K,JSON.stringify(m))}catch(e){}if(live())userCol('ui').doc('bank_names').set({m:m,u:Date.now()}).catch(function(){})}
+function pull(){if(!live()||pulled===_userId)return;pulled=_userId;userCol('ui').doc('bank_names').get().then(function(d){if(!d.exists)return;var r=(d.data()||{}).m||{},l=get(),ch=false;for(var k in r)if(!l[k]){l[k]=r[k];ch=true}if(ch){localStorage.setItem(K,JSON.stringify(l));fill()}var up=false;for(var k2 in l)if(!r[k2])up=true;if(up)put(l)}).catch(function(){})}
+function lists(){return [].filter.call(document.querySelectorAll('datalist'),function(d){return /bank/i.test(d.id)})}
+function known(c){if(get()[c])return true;return lists().some(function(d){return [].some.call(d.options,function(o){return String(o.value).trim().toUpperCase()===c})})}
+function fill(){var m=get();lists().forEach(function(d){Object.keys(m).forEach(function(c){var o=[].filter.call(d.options,function(x){return String(x.value).trim().toUpperCase()===c})[0];if(!o){o=document.createElement('option');o.value=c;d.appendChild(o)}o.label=m[c];o.textContent=m[c]})})}
+var st=document.createElement('style');st.textContent='.mel-bk{display:flex;gap:6px;margin:6px 0 2px;align-items:center}.mel-bk input{flex:1;min-width:0;padding:6px 8px;border:1.5px solid #c8962e;border-radius:8px;background:var(--paper2);color:var(--ink);font-size:.76rem}.mel-bk button{padding:6px 10px;border-radius:8px;border:1px solid rgba(138,109,31,.45);background:linear-gradient(180deg,#fff8e6,#f0dfb4);color:#8a6d1f;font-weight:700;font-size:.72rem;cursor:pointer;box-shadow:0 2px 0 #b8922f}.mel-bk-hint{font-size:.62rem;color:var(--muted);margin-top:2px}';document.head.appendChild(st);
+function ask(inp){var c=String(inp.value||'').trim().toUpperCase();var old=inp.parentNode.querySelector('.mel-bk[data-for="'+(inp.id||'')+'"]');if(!c||known(c)){if(old)old.remove();return}if(old){old.querySelector('b').textContent=c;return}
+var w=document.createElement('div');w.className='mel-bk';w.setAttribute('data-for',inp.id||'');w.innerHTML='<span style="font-size:.66rem;white-space:nowrap">New bank <b>'+c+'</b></span><input placeholder="Full name, e.g. Sterling Bank" autocomplete="off"><button type="button">Save</button>';inp.parentNode.insertBefore(w,inp.nextSibling);var n=w.querySelector('input');
+function save(){var code=w.querySelector('b').textContent,v=n.value.trim();if(!v)return;var m=get();m[code]=v;put(m);fill();w.remove();try{showToast(code+' = '+v)}catch(e){}}
+w.querySelector('button').onclick=save;n.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();save()}})}
+document.addEventListener('focusout',function(e){var t=e.target;if(t&&t.tagName==='INPUT'&&/bank/i.test(t.getAttribute('list')||'')&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.mel-bk')))setTimeout(function(){ask(t)},50)},true);
+document.addEventListener('focusin',function(e){var t=e.target;if(t&&t.tagName==='INPUT'&&/bank/i.test(t.getAttribute('list')||'')){fill();pull()}},true);
+window.melBankName=function(c){return get()[String(c||'').toUpperCase()]||''};setTimeout(function(){fill();pull()},3000);})();
 </script>
 </body>
 </html>
