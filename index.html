@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
     if ('caches' in window) {
       caches.keys().then(function(keys) {
         keys.forEach(function(key) {
-          if (!key.startsWith('mel-v2.19.7')) {
+          if (!key.startsWith('mel-v2.19.10')) {
             caches.delete(key);
             console.log('Deleted old cache:', key);
           }
@@ -19016,7 +19016,7 @@ function toggleAppTheme() {
   }
 })();
 
-var APP_VERSION = '2.19.7';
+var APP_VERSION = '2.19.10';
 // Dynamically update all version displays
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('#app-version-display').forEach(function(el) {
@@ -22755,21 +22755,21 @@ syncInit();
   // ---------- schedule (same method as the bank: monthly rate on balance, fixed payment) ----------
   function schedule(L){
     var r = (+L.rate || 0) / 100 / 12, bal = +L.capital || 0, rows = [], n = 0;
-    var d = new Date((L.first || iso(new Date())) + 'T00:00:00'); d = new Date(d.getFullYear(), d.getMonth(), 1);
+    var d = new Date((L.first || iso(new Date())) + 'T00:00:00'), dd = d.getDate(); d = new Date(d.getFullYear(), d.getMonth(), 1);
     var ex = (L.extras || []).slice().sort(function(a, b){ return a.date.localeCompare(b.date); }), ei = 0;
     while (bal > 0.004 && n < 600) {
       var ym = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
-      while (ei < ex.length && ex[ei].date.slice(0, 7) <= ym) {
+      var due = iso(new Date(d.getFullYear(), d.getMonth(), Math.min(dd, eom(d).getDate()))); while (ei < ex.length && ex[ei].date <= due) {
         var a = r2(Math.min(+ex[ei].amount || 0, bal)); bal = r2(bal - a);
         rows.push({ type: 'extra', date: ex[ei].date, pay: a, int: 0, prin: a, bal: bal, ei: (L.extras || []).indexOf(ex[ei]) });
         ei++;
       }
       if (bal <= 0.004) break;
-      var it = r2(bal * r), pay = +L.payment || 0, pr = r2(pay - it);
+      if (L.bank && L.bank.date === due) { bal = r2((+L.bank.bal + (+L.payment || 0)) / (1 + r)); if (rows.length) rows[rows.length - 1].bal = bal; } var it = r2(bal * r), pay = +L.payment || 0, pr = r2(pay - it);
       if (pr <= 0) break;
       if (pr >= bal) { pr = bal; pay = r2(bal + it); }
       bal = r2(bal - pr); n++;
-      rows.push({ type: 'cuota', n: n, date: iso(eom(d)), pay: pay, int: it, prin: pr, bal: bal });
+      rows.push({ type: 'cuota', n: n, date: due, pay: pay, int: it, prin: pr, bal: bal });
       d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
     }
     return rows;
@@ -22841,6 +22841,13 @@ syncInit();
     '.ln-tbl{font-size:0.7rem!important;min-width:480px!important;}' +
     '.ln-tbl th{font-size:0.54rem!important;padding:6px 6px!important;}' +
     '.ln-tbl td{padding:4px 6px!important;}' +
+    '.ln-hero{display:flex;gap:8px;margin-bottom:8px;}.ln-h1{flex:1.4;min-width:0;background:linear-gradient(135deg,#2b2418,#4a3b22);color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 3px 10px rgba(0,0,0,.18);}.ln-h1 span,.ln-h2 span{display:block;font-family:"DM Mono",monospace;font-size:.56rem;letter-spacing:1px;text-transform:uppercase;}.ln-h1 span{opacity:.75;}.ln-h1 b{display:block;font-family:"DM Mono",monospace;font-size:1.35rem;font-weight:500;color:var(--gold);margin:2px 0 8px;}.ln-h1 .ln-bar{height:6px;background:rgba(255,255,255,.18);margin:0 0 5px;}.ln-h1 small{font-family:"DM Mono",monospace;font-size:.62rem;opacity:.85;}' +
+    '.ln-h2{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}.ln-h2>div{flex:1;background:var(--paper2,#fff);border:1px solid var(--border);border-radius:10px;padding:7px 10px;}.ln-h2 span{color:var(--muted);}.ln-h2 b{font-family:"DM Mono",monospace;font-size:.88rem;font-weight:500;color:var(--ink);}.ln-h2 small{display:block;font-family:"DM Mono",monospace;font-size:.58rem;color:var(--muted);}' +
+    '.ln-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));column-gap:18px;background:var(--paper2,#fff);border:1px solid var(--border);border-radius:10px;padding:2px 12px;margin-bottom:10px;}.ln-dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px dashed var(--border);}.ln-dl span{font-size:.68rem;color:var(--muted);}.ln-dl b{font-family:"DM Mono",monospace;font-size:.74rem;font-weight:500;color:var(--ink);white-space:nowrap;}.ln-dl b i{font-style:normal;color:var(--sage,#4a7);font-size:.62rem;}.ln-dl .tot{grid-column:1/-1;border-bottom:none;}.ln-dl .tot span{font-weight:700;color:var(--ink);}.ln-dl .tot b{color:var(--gold);font-weight:700;}' +
+    '.ln-card{border-radius:10px!important;padding:8px 12px!important;}@media(max-width:480px){.ln-hero{flex-direction:column;}.ln-h2{flex-direction:row;}}' +
+    '.ln-dd{background:var(--paper2,#fff);border:1px solid var(--border);border-radius:10px;margin-bottom:10px;overflow:hidden;}.ln-dd summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;user-select:none;}.ln-dd summary::-webkit-details-marker{display:none;}.ln-dd summary span{font-family:"DM Mono",monospace;font-size:.62rem;letter-spacing:1px;text-transform:uppercase;color:var(--muted);}.ln-dd .ar{display:inline-block;font-style:normal;color:var(--gold);margin-right:6px;transition:transform .2s;}.ln-dd[open] .ar{transform:rotate(90deg);}.ln-dd summary b{font-family:"DM Mono",monospace;font-size:.72rem;font-weight:500;color:var(--gold);}' +
+    '.ln-dd .ln-dl{grid-template-columns:1fr!important;border:none!important;border-top:1px solid var(--border)!important;border-radius:0!important;margin:0!important;padding:0!important;background:none!important;}.ln-dd .ln-dl>div{padding:7px 12px!important;border-bottom:none!important;}.ln-dd .ln-dl>div:nth-child(even){background:rgba(200,150,46,.08);}.ln-dd .ln-dl .tot{background:rgba(200,150,46,.16)!important;border-top:1px solid var(--border)!important;}' +
+    '.ln-tbl tbody tr:not(.next):not(.extra):nth-child(even) td{background:rgba(200,150,46,.07);}' +
     '</style>';
 
   function kpi(lbl, val, hi){ return '<div class="ln-kpi' + (hi ? ' hi' : '') + '"><span>' + lbl + '</span><b>' + val + '</b></div>'; }
@@ -22885,7 +22892,7 @@ syncInit();
         (LOANS.length > 1 ? '<button class="ln-btn del" onclick="lnDelLoan()">Delete loan</button>' : '') + '</div></div>';
     }
 
-    h += '<div class="ln-kpis">' +
+    var oldK = '<div class="ln-kpis">' +
       kpi('Received', money(L.received)) +
       kpi('insurance financed ', money(L.fee) + (L.refund ? ' <small style="font-size:.7rem;color:var(--sage,#4a7);">&minus;' + money(L.refund) + ' refunded</small>' : '')) +
       kpi('Owed at start', money(L.capital)) +
@@ -22899,7 +22906,7 @@ syncInit();
       kpi('Other charges', money(extraRec.reduce(function(s, e){ return s + (+e.amount || 0); }, 0))) +
             kpi('Total cost of loan', money(r2(sum(past, 'int') + (+L.fee || 0) - (+L.refund || 0) + extraRec.reduce(function(s, e){ return s + (+e.amount || 0); }, 0))), true) +
       '</div>';
-    h += '<div class="ln-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div><div class="ln-barlbl">' + pct.toFixed(1) + '% repaid' + (nextRow ? ' &middot; next: ' + money(nextRow.pay) + ' on ' + fdate(nextRow.date) : '') + '</div>';
+    var oc = extraRec.reduce(function(s, e){ return s + (+e.amount || 0); }, 0), tc = r2(sum(past, 'int') + (+L.fee || 0) - (+L.refund || 0) + oc), st = function(l, x){ return '<div><span>' + l + '</span><b>' + x + '</b></div>'; }; h += '<div class="ln-hero"><div class="ln-h1"><span>Still owed</span><b>' + money(out) + '</b><div class="ln-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div><small>' + pct.toFixed(0) + '% repaid &middot; ' + cuPast + ' of ' + cu.length + ' payments</small></div><div class="ln-h2">' + (nextRow ? '<div><span>Next payment</span><b>' + money(nextRow.pay) + '</b><small>' + fdate(nextRow.date) + '</small></div>' : '') + '<div><span>Paid off</span><b>' + (rows.length ? fmon(rows[rows.length - 1].date) : '-') + '</b><small>' + money(sum(fut, 'int')) + ' interest to come</small></div></div></div>'; h += '<details class="ln-dd"' + (window._lnDl ? ' open' : '') + ' ontoggle="window._lnDl=this.open"><summary><span><i class="ar">&#9656;</i>Loan details</span><b>' + money(tc) + ' total cost</b></summary><div class="ln-dl">' + st('Received', money(L.received)) + st('Insurance financed', money(L.fee) + (L.refund ? ' <i>&minus;' + money(L.refund) + '</i>' : '')) + st('Owed at start', money(L.capital)) + st('Paid so far', money(sum(past, 'pay'))) + st('Interest paid', money(sum(past, 'int'))) + st('Principal repaid', money(sum(past, 'prin'))) + (oc ? st('Other charges', money(oc)) : '') + '<div class="tot"><span>Total cost of loan</span><b>' + money(tc) + '</b></div></div></details>';
 
     if (missing) {
       h += '<div class="ln-note">';
@@ -27933,6 +27940,55 @@ w.querySelector('button').onclick=save;n.addEventListener('keydown',function(e){
 document.addEventListener('focusout',function(e){var t=e.target;if(t&&t.tagName==='INPUT'&&/bank/i.test(t.getAttribute('list')||'')&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.mel-bk')))setTimeout(function(){ask(t)},50)},true);
 document.addEventListener('focusin',function(e){var t=e.target;if(t&&t.tagName==='INPUT'&&/bank/i.test(t.getAttribute('list')||'')){fill();pull()}},true);
 window.melBankName=function(c){return get()[String(c||'').toUpperCase()]||''};setTimeout(function(){fill();pull()},3000);})();
+</script>
+<script>
+// Recycle Bin: merge across devices instead of overwriting
+(function(){
+  function uid(){ return (typeof _userId !== 'undefined' && _userId) || ''; }
+  var SIDES = {
+    exp: { doc: 'trash',     key: function(){ return getTrashKey(); },    flag: '_trashDeletePending',    got: '_trashFetched',    draw: function(){ try { renderTrashPanel(); } catch(e) {} } },
+    inc: { doc: 'inc_trash', key: function(){ return getIncTrashKey(); }, flag: '_incTrashDeletePending', got: '_incTrashFetched', draw: function(){ try { renderIncTrashPanel(); } catch(e) {} } }
+  };
+  function rd(k){ try { return JSON.parse(localStorage.getItem(k) || '[]') || []; } catch(e){ return []; } }
+  function id(t){ return String(t && t._trash_id); }
+  var busy = {}, again = {};
+  function sync(side){
+    var S = SIDES[side];
+    if (typeof _db === 'undefined' || !_db || !uid() || typeof userCol !== 'function') return Promise.resolve();
+    if (busy[side]) { again[side] = 1; return busy[side]; }
+    var SK = 'mel_trash_seen_' + side + '_' + uid(), ref = userCol('settings').doc(S.doc);
+    window[S.flag] = true;
+    busy[side] = ref.get().then(function(d){
+      var remote = [];
+      try { remote = d.exists && d.data().items ? JSON.parse(d.data().items) : []; } catch(e) { remote = []; }
+      var local = rd(S.key()), seen = {}, lm = {}, rm = {};
+      rd(SK).forEach(function(x){ seen[x] = 1; });
+      local.forEach(function(t){ lm[id(t)] = 1; });
+      remote.forEach(function(t){ rm[id(t)] = 1; });
+      var out = local.filter(function(t){ return rm[id(t)] || !seen[id(t)]; });
+      remote.forEach(function(t){ if (!lm[id(t)] && !seen[id(t)]) out.push(t); });
+      try { localStorage.setItem(S.key(), JSON.stringify(out)); } catch(e) {}
+      var same = out.length === remote.length && out.every(function(t){ return rm[id(t)]; });
+      return (same ? Promise.resolve() : ref.set({ items: JSON.stringify(out), updated: Date.now() })).then(function(){
+        try { localStorage.setItem(SK, JSON.stringify(out.map(id))); } catch(e) {}
+        window[S.got] = true;
+        S.draw();
+      });
+    }).catch(function(e){ console.warn('Bin sync', e); }).then(function(){
+      busy[side] = null;
+      setTimeout(function(){ window[S.flag] = false; }, 3000);
+      if (again[side]) { again[side] = 0; sync(side); }
+    });
+    return busy[side];
+  }
+  window.pushTrashToFirebase       = function(){ return sync('exp'); };
+  window.fetchTrashFromFirebase    = function(){ return sync('exp'); };
+  window.pushIncTrashToFirebase    = function(){ return sync('inc'); };
+  window.fetchIncTrashFromFirebase = function(){ return sync('inc'); };
+  window.melBinSync = function(){ return Promise.all([sync('exp'), sync('inc')]); };
+  setTimeout(function(){ window.melBinSync(); }, 5000);
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') setTimeout(window.melBinSync, 2000); });
+})();
 </script>
 </body>
 </html>
