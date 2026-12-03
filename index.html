@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
     if ('caches' in window) {
       caches.keys().then(function(keys) {
         keys.forEach(function(key) {
-          if (!key.startsWith('mel-v2.19.13')) {
+          if (!key.startsWith('mel-v2.19.14')) {
             caches.delete(key);
             console.log('Deleted old cache:', key);
           }
@@ -19016,7 +19016,7 @@ function toggleAppTheme() {
   }
 })();
 
-var APP_VERSION = '2.19.13';
+var APP_VERSION = '2.19.14';
 // Dynamically update all version displays
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('#app-version-display').forEach(function(el) {
@@ -28268,6 +28268,34 @@ window.melBankName=function(c){return get()[String(c||'').toUpperCase()]||''};se
     clearTimeout(te); te = setTimeout(function(){ enforce(false); }, 2500);
   }).observe(document.body, { childList: true, subtree: true });
   setTimeout(run, 1500); setTimeout(function(){ enforce(false); }, 6000);
+})();
+</script>
+<script>
+// Shared screenshot → text (read on the phone) → Parse box
+(function(){
+  function vis(el){ return !!(el && el.offsetParent !== null); }
+  function parseBtn(){
+    var b = [].filter.call(document.querySelectorAll('button'), function(x){ return /^\W*parse\b/i.test(x.textContent.trim()); });
+    return b.filter(vis)[0] || b[0] || null;
+  }
+  function boxFor(btn){
+    if (!btn) return null;
+    for (var p = btn.parentElement; p && p !== document.body; p = p.parentElement) {
+      var t = p.querySelector('textarea'); if (t) return t;
+    }
+    return null;
+  }
+  function toast(m){ if (typeof showToast === 'function') showToast(m); }
+  window.melOnSharedText = function(text){
+    text = String(text || '').replace(/\r/g, '').trim();
+    if (!text) return toast('No text found in that image');
+    var btn = parseBtn(), box = boxFor(btn);
+    if (!btn || !box) { window._melSharedText = text; return toast('Could not find the Parse box'); }
+    box.value = box.value.trim() ? box.value.trim() + '\n' + text : text;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    try { box.scrollIntoView({ block: 'center' }); } catch(e) {}
+    setTimeout(function(){ btn.click(); }, 150);
+  };
 })();
 </script>
 
