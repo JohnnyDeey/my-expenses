@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
     if ('caches' in window) {
       caches.keys().then(function(keys) {
         keys.forEach(function(key) {
-          if (!key.startsWith('mel-v2.19.14')) {
+          if (!key.startsWith('mel-v2.19.15')) {
             caches.delete(key);
             console.log('Deleted old cache:', key);
           }
@@ -19016,7 +19016,7 @@ function toggleAppTheme() {
   }
 })();
 
-var APP_VERSION = '2.19.14';
+var APP_VERSION = '2.19.15';
 // Dynamically update all version displays
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('#app-version-display').forEach(function(el) {
@@ -25630,7 +25630,7 @@ syncInit();
 // Receipt interpreter: lines -> items (qty, price, total), self-corrects common OCR digit swaps using qty x price = total and the ticket TOTAL
 (function(){
   var SW = [['5','6'],['3','8'],['8','9'],['6','8'],['0','8'],['1','7'],['3','9'],['2','7'],['0','6'],['5','8']];
-  var SKIP = /descrip|cantidad|precio|factura|fecha|tienda|caja|cajero|base|iva|importe|gracias|cambio|ejemplar/i;
+  var SKIP = /descrip|cantidad|precio|factura|fecha|tienda|^caj(?:a|ero)\b|base|\biva\b|importe|gracias|cambio|ejemplar/i;
   var TOT = /total/i, PAY = /tarjeta|efectivo|visa|cr[eé]dito|d[eé]bito|bizum|contado/i;
 
   function fixTok(t){ return t.replace(/[Oo]/g, '0').replace(/[Il]/g, '1'); }
@@ -25650,6 +25650,13 @@ syncInit();
   }
   function split(raw){
     var cur = /€|\bEUR\b/i.test(raw) ? 'EUR' : null;
+    var tg = [], tre = /[€$£₦]\s?(\d(?:[\d.,]*\d)?)|(\d(?:[\d.,]*\d)?)\s?€(?!\s?\d)/g, mm;
+    while ((mm = tre.exec(raw))) tg.push({ v: mm[1] || mm[2], i: mm.index });
+    if (tg.length) {
+      var head = raw.slice(0, tg[0].i).replace(/[—–|_'"`´¡!¿?*]/g, ' ').replace(/\s+/g, ' ').trim(), hn = [];
+      if (tg.length >= 2) { var qm = head.match(/(?:^|\s)(\d+(?:[.,]\d{3})?)\s*[xX]?$/); if (qm) { hn = [qm[1]]; head = head.slice(0, qm.index).trim(); } }
+      return { desc: head, nums: hn.concat(tg.map(function(t){ return t.v; })), cur: cur };
+    }
     var s = raw.replace(/[€$£₦]/g, ' ').replace(/\bEUR\b/ig, ' ').replace(/[—–|_'"`´¡!¿?*]/g, ' ').replace(/\s+/g, ' ').trim();
     var toks = s ? s.split(' ') : [], nums = [];
     while (toks.length && isNum(toks[toks.length - 1])) nums.unshift(toks.pop());
