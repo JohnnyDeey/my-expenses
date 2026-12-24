@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
     if ('caches' in window) {
       caches.keys().then(function(keys) {
         keys.forEach(function(key) {
-          if (!key.startsWith('mel-v2.19.16')) {
+          if (!key.startsWith('mel-v2.19.17')) {
             caches.delete(key);
             console.log('Deleted old cache:', key);
           }
@@ -19016,7 +19016,7 @@ function toggleAppTheme() {
   }
 })();
 
-var APP_VERSION = '2.19.16';
+var APP_VERSION = '2.19.17';
 // Dynamically update all version displays
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('#app-version-display').forEach(function(el) {
@@ -28305,27 +28305,30 @@ window.melBankName=function(c){return get()[String(c||'').toUpperCase()]||''};se
   };
 })();
 </script>
-
 <script>
-// Budget \u2192 Utilities: meter readings (heating, hot water), bills (electricity, gas, others), monthly table, receipt
+// Budget > Uty: meter readings (heating, hot water), bills, periods, receipts
 (function(){
-  var SV = { heat: 'Heating', water: 'Hot water', elec: 'Electricity', gas: 'Gas', waste: 'Waste & sanitation', cold: 'Cold water' };
+  var SV = { heat: 'Heating', water: 'Hot water', elec: 'Electricity', gas: 'Gas', waste: 'Waste', cold: 'Cold water' };
+  var IC = { heat: '\ud83d\udd25', water: '\ud83d\udca7', elec: '\u26a1', gas: '\u2668\ufe0f', waste: '\ud83d\uddd1\ufe0f', cold: '\ud83d\udeb0' };
+  var UN = { heat: 'kWh', water: 'm\u00b3', elec: 'kWh', gas: 'm\u00b3', waste: '', cold: 'm\u00b3' };
   var METERS = ['heat', 'water'], ORDER = ['heat', 'water', 'elec', 'gas', 'waste', 'cold'];
   var DEF_RATES = { heat: 0.074, water: 10.36, elec: 1 };
   var SEED = {
     bills: [
-      { id: 's1', service: 'elec',  from: '2025-10-01', to: '2025-10-31', units: 33.14, amount: 33.14 },
+      { id: 's1', service: 'elec',  from: '2025-10-01', to: '2025-10-31', units: 0,     amount: 33.14 },
       { id: 's2', service: 'water', from: '2025-10-01', to: '2025-10-31', units: 1,     amount: 10.36 },
       { id: 's3', service: 'heat',  from: '2025-10-01', to: '2025-10-31', units: 12.6,  amount: 0.93 },
-      { id: 's4', service: 'elec',  from: '2025-11-01', to: '2025-11-30', units: 33.03, amount: 33.03 },
+      { id: 's4', service: 'elec',  from: '2025-10-17', to: '2025-11-17', units: 94,    amount: 33.03 },
       { id: 's5', service: 'water', from: '2025-11-01', to: '2025-11-30', units: 0.49,  amount: 5.08 },
       { id: 's6', service: 'heat',  from: '2025-11-01', to: '2025-11-30', units: 77.6,  amount: 5.74 },
       { id: 's7', service: 'water', from: '2025-12-01', to: '2026-02-28', units: 1.8,   amount: 18.65 },
       { id: 's8', service: 'heat',  from: '2025-12-01', to: '2026-02-28', units: 60.5,  amount: 4.48 }
     ],
     readings: [
-      { id: 's9',  meter: 'heat', at: '2026-12-21T12:00', value: 198.6, rate: 0.074 },
-      { id: 's10', meter: 'heat', at: '2026-12-21T19:15', value: 230,   rate: 0.074 }
+      { id: 's9',  meter: 'heat',  at: '2026-12-21T12:00', value: 198.6, rate: 0.074 },
+      { id: 's10', meter: 'heat',  at: '2026-12-21T19:15', value: 230,   rate: 0.074 },
+      { id: 'h1',  meter: 'water', at: '2026-03-01T00:00', value: 7.84,  rate: 10.36 },
+      { id: 'h2',  meter: 'water', at: '2026-12-24T14:31', value: 20.42, rate: 10.36 }
     ]
   };
   var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -28337,21 +28340,37 @@ window.melBankName=function(c){return get()[String(c||'').toUpperCase()]||''};se
   function num(x){ return (+x || 0).toLocaleString('en-GB', { maximumFractionDigits: 2 }); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function nid(){ return 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function mshort(ym){ var p = ym.split('-'); return MON[+p[1] - 1] + ' ' + p[0].slice(2); }
   function mlabel(ym){ var p = ym.split('-'); return MON[+p[1] - 1] + ' ' + p[0]; }
+  function range(a, z){ if (a === z) return mlabel(a); return a.slice(0, 4) === z.slice(0, 4) ? MON[+a.slice(5, 7) - 1] + ' \u2013 ' + mlabel(z) : mlabel(a) + ' \u2013 ' + mlabel(z); }
   function nowLocal(){ var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
+  function today(){ return nowLocal().slice(0, 10); }
+  function dshort(iso){ var d = new Date(iso.length > 10 ? iso : iso + 'T00:00'); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2); }
   function toast(m){ if (typeof showToast === 'function') showToast(m); }
+  function val(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; }
+  function fnum(id){ return parseFloat(val(id).replace(',', '.')); }
 
   // ---------- storage (merged across devices by id) ----------
-  function blank(){ return { readings: [], bills: [], rates: Object.assign({}, DEF_RATES), me: { name: 'John Damilola Sunday', addr: 'No 17, Calle Burdin, Seg. Piso, Derecho, Ordu\u00f1a' }, dead: {}, u: 0 }; }
+  var LISTS = ['readings', 'bills', 'pays'];
+  function blank(){ return { readings: [], bills: [], pays: [], rates: Object.assign({}, DEF_RATES), me: { name: 'John Damilola Sunday', addr: 'No 17, Calle Burdin, Seg. Piso, Derecho, Ordu\u00f1a' }, dead: {}, u: 0, mig: 1 }; }
+  function seedInto(s){
+    // corrected and added history, with fixed ids so every device lands on the same records
+    SEED.bills.forEach(function(x){ if (s.dead[x.id]) return; var o = s.bills.filter(function(b){ return b.id === x.id; })[0]; if (!o) s.bills.push(Object.assign({ u: 2 }, x)); else if ((o.u || 0) < 2) Object.assign(o, x, { u: 2 }); });
+    SEED.readings.forEach(function(x){ if (!s.dead[x.id] && !s.readings.some(function(r){ return r.id === x.id; })) s.readings.push(Object.assign({ u: 2 }, x)); });
+    s.mig = 1;
+  }
   function get(){
     var s = null; try { s = JSON.parse(localStorage.getItem(K()) || 'null'); } catch(e) {}
-    if (!s) { s = blank(); s.readings = SEED.readings.map(function(x){ return Object.assign({ u: 1 }, x); }); s.bills = SEED.bills.map(function(x){ return Object.assign({ u: 1 }, x); }); }
+    var fresh = !s;
+    if (!s) s = blank();
+    LISTS.forEach(function(k){ s[k] = s[k] || []; });
     s.dead = s.dead || {}; s.rates = Object.assign({}, DEF_RATES, s.rates || {}); s.me = s.me || blank().me;
+    if (fresh || !s.mig) { seedInto(s); if (!fresh) put(s); }
     return s;
   }
   function merge(a, b){
-    var dead = Object.assign({}, a.dead || {}, b.dead || {}), out = { dead: dead, u: Math.max(a.u || 0, b.u || 0) };
-    ['readings', 'bills'].forEach(function(k){
+    var dead = Object.assign({}, a.dead || {}, b.dead || {}), out = { dead: dead, u: Math.max(a.u || 0, b.u || 0), mig: Math.max(a.mig || 0, b.mig || 0) };
+    LISTS.forEach(function(k){
       var m = {};
       (a[k] || []).concat(b[k] || []).forEach(function(x){ if (!dead[x.id] && (!m[x.id] || (x.u || 0) > (m[x.id].u || 0))) m[x.id] = x; });
       out[k] = Object.keys(m).map(function(i){ return m[i]; });
@@ -28360,13 +28379,13 @@ window.melBankName=function(c){return get()[String(c||'').toUpperCase()]||''};se
     out.rates = newer.rates || DEF_RATES; out.me = newer.me || blank().me; out.ru = newer.ru || 0;
     return out;
   }
-  function put(s, push){
+  function put(s){
     s.u = Date.now();
     try { localStorage.setItem(K(), JSON.stringify(s)); } catch(e) {}
-    if (push !== false && live()) {
+    if (live()) {
       var ref = userCol('ui').doc('utilities');
       ref.get().then(function(d){ var m = d.exists ? merge(s, d.data() || {}) : s; try { localStorage.setItem(K(), JSON.stringify(m)); } catch(e) {} return ref.set(JSON.parse(JSON.stringify(m))); })
-        .catch(function(e){ console.warn('Utilities save', e); });
+        .catch(function(e){ console.warn('Uty save', e); });
     }
   }
   var pulled = '';
@@ -28376,241 +28395,281 @@ window.melBankName=function(c){return get()[String(c||'').toUpperCase()]||''};se
       var l = get();
       if (!d.exists) { put(l); return; }
       var m = merge(l, d.data() || {});
+      if (!m.mig) seedInto(m);
       try { localStorage.setItem(K(), JSON.stringify(m)); } catch(e) {}
-      if (JSON.stringify(m.readings) !== JSON.stringify(d.data().readings) || JSON.stringify(m.bills) !== JSON.stringify(d.data().bills)) put(m);
+      if (JSON.stringify(m) !== JSON.stringify(d.data())) put(m);
       render();
-    }).catch(function(e){ console.warn('Utilities load', e); });
+    }).catch(function(e){ console.warn('Uty load', e); });
   }
 
   // ---------- calculations ----------
-  function usage(s){   // consumption between consecutive readings of each meter
+  function keyOf(from, to){
+    var span = (new Date(to.slice(0, 10)) - new Date(from.slice(0, 10))) / 864e5, a = span <= 45 ? to.slice(0, 7) : from.slice(0, 7), z = to.slice(0, 7);
+    return { key: a === z ? z : a + '_' + z, label: range(a, z), sort: z + (a === z ? '' : 'a'), a: a, z: z };
+  }
+  function usage(s){
     var out = [];
     METERS.forEach(function(mt){
       var rs = s.readings.filter(function(r){ return r.meter === mt; }).sort(function(a, b){ return a.at < b.at ? -1 : 1; });
       for (var i = 1; i < rs.length; i++) {
         var u = r2(rs[i].value - rs[i - 1].value); if (u < 0) continue;
-        var hrs = (new Date(rs[i].at) - new Date(rs[i - 1].at)) / 36e5;
         var rate = rs[i].rate != null ? rs[i].rate : (s.rates[mt] || 0);
-        out.push({ meter: mt, from: rs[i - 1].at, to: rs[i].at, units: u, hours: hrs, rate: rate, cost: r2(u * rate), id: rs[i].id });
+        out.push({ meter: mt, from: rs[i - 1].at, to: rs[i].at, units: u, hours: (new Date(rs[i].at) - new Date(rs[i - 1].at)) / 36e5, rate: rate, cost: r2(u * rate), id: rs[i].id, value: rs[i].value });
       }
     });
     return out;
   }
-  function periods(s){   // rows of the monthly table, keyed by period
+  function periods(s){
     var P = {};
-    function row(key, label, sort){ return P[key] || (P[key] = { key: key, label: label, sort: sort, v: {} }); }
-    s.bills.forEach(function(b){
-      var a = b.from.slice(0, 7), z = b.to.slice(0, 7), key = a === z ? a : a + '_' + z;
-      var lab = a === z ? mlabel(a) : mlabel(a) + ' \u2013 ' + mlabel(z);
-      var R = row(key, lab, z + (a === z ? '' : 'a')), c = R.v[b.service] || (R.v[b.service] = { units: 0, cost: 0 });
-      c.units = r2(c.units + (+b.units || 0)); c.cost = r2(c.cost + (+b.amount || 0));
-    });
-    usage(s).forEach(function(x){
-      var ym = x.to.slice(0, 7), R = row(ym, mlabel(ym), ym), c = R.v[x.meter] || (R.v[x.meter] = { units: 0, cost: 0, read: 1 });
-      c.units = r2(c.units + x.units); c.cost = r2(c.cost + x.cost); c.read = 1;
-    });
-    return Object.keys(P).map(function(k){ var R = P[k]; R.total = r2(ORDER.reduce(function(t, sv){ return t + (R.v[sv] ? R.v[sv].cost : 0); }, 0)); return R; })
+    function row(k){ return P[k.key] || (P[k.key] = { key: k.key, label: k.label, sort: k.sort, a: k.a, z: k.z, v: {}, items: [] }); }
+    function add(R, sv, units, cost){ var c = R.v[sv] || (R.v[sv] = { units: 0, cost: 0 }); c.units = r2(c.units + (+units || 0)); c.cost = r2(c.cost + (+cost || 0)); }
+    s.bills.forEach(function(b){ var R = row(keyOf(b.from, b.to)); add(R, b.service, b.units, b.amount); R.items.push({ kind: 'bills', id: b.id, sv: b.service, text: dshort(b.from) + ' \u2192 ' + dshort(b.to), units: b.units, cost: b.amount }); });
+    usage(s).forEach(function(x){ var R = row(keyOf(x.from, x.to)); add(R, x.meter, x.units, x.cost); R.items.push({ kind: 'readings', id: x.id, sv: x.meter, text: dshort(x.to) + ' \u00b7 ' + num(x.value), units: x.units, cost: x.cost }); });
+    var exps = []; try { exps = (window.loadData ? loadData() : []).filter(function(e){ return /utilit|uitilit/i.test(e.category || '') || /utility|electric|luz/i.test(e.desc || ''); }); } catch(e) {}
+    var used = {};
+    var list = Object.keys(P).map(function(k){ var R = P[k]; R.total = r2(ORDER.reduce(function(t, sv){ return t + (R.v[sv] ? R.v[sv].cost : 0); }, 0)); return R; })
       .sort(function(a, b){ return a.sort < b.sort ? 1 : -1; });
+    list.forEach(function(R){
+      var p = s.pays.filter(function(x){ return x.key === R.key; })[0];
+      if (p) { R.paid = { date: p.date, amount: p.amount, id: p.id }; return; }
+      var e = exps.filter(function(x, i){ return !used[i] && Math.abs(Math.abs(+x.amount) - R.total) < 0.011 && x.date >= R.z + '-01'; })[0];
+      if (e) { used[exps.indexOf(e)] = 1; R.paid = { date: e.date, amount: Math.abs(+e.amount), auto: 1 }; }
+    });
+    return list;
   }
 
   // ---------- view ----------
   var css = '<style>' +
-    '#ut-view{font-family:"DM Sans",sans-serif;}' +
-    '.ut-head{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:10px;}' +
-    '.ut-title{font-family:"Playfair Display",serif;font-size:.95rem;font-weight:700;color:var(--ink);margin-right:auto;}' +
-    '.ut-btn{background:none;border:1.5px solid var(--gold);border-radius:14px;color:var(--ink);font-family:"DM Mono",monospace;font-size:.64rem;font-weight:700;padding:4px 10px;cursor:pointer;}' +
-    '.ut-btn.solid{background:var(--gold);}' +
-    '.ut-hero{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;}' +
-    '.ut-h{flex:1;min-width:140px;border-radius:12px;padding:10px 12px;}' +
-    '.ut-h.dark{background:linear-gradient(135deg,#2b2418,#4a3b22);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.18);}' +
-    '.ut-h.lite{background:var(--paper2,#fff);border:1px solid var(--border);}' +
-    '.ut-h span{display:block;font-family:"DM Mono",monospace;font-size:.56rem;letter-spacing:1px;text-transform:uppercase;opacity:.75;}' +
-    '.ut-h b{display:block;font-family:"DM Mono",monospace;font-size:1.15rem;font-weight:500;margin:2px 0;}' +
-    '.ut-h.dark b{color:var(--gold);}' +
-    '.ut-h small{font-family:"DM Mono",monospace;font-size:.6rem;opacity:.85;}' +
-    '.ut-card{background:var(--paper2,#fff);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:8px;}' +
-    '.ut-card h4{margin:0 0 6px;font-family:"DM Mono",monospace;font-size:.6rem;letter-spacing:1px;color:var(--muted);}' +
-    '.ut-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;}' +
-    '.ut-t{width:100%;border-collapse:collapse;font-family:"DM Mono",monospace;font-size:.66rem;min-width:520px;}' +
-    '.ut-t th{background:var(--ink);color:var(--paper);font-size:.54rem;letter-spacing:1px;padding:5px 6px;text-align:right;white-space:nowrap;}' +
-    '.ut-t th:first-child,.ut-t td:first-child{text-align:left;}' +
-    '.ut-t td{padding:4px 6px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;vertical-align:top;}' +
-    '.ut-t td i{display:block;font-style:normal;font-size:.56rem;color:var(--muted);}' +
-    '.ut-t tbody tr:nth-child(even) td{background:rgba(200,150,46,.07);}' +
-    '.ut-t td.tot{font-weight:700;}' +
-    '.ut-rd{display:flex;gap:8px;align-items:baseline;font-family:"DM Mono",monospace;font-size:.66rem;padding:4px 0;border-bottom:1px dashed var(--border);}' +
-    '.ut-rd b{font-weight:500;}' +
-    '.ut-rd em{font-style:normal;color:var(--muted);margin-left:auto;text-align:right;}' +
-    '.ut-rd button{background:none;border:none;color:#c0392b;cursor:pointer;font-size:.8rem;padding:0 2px;}' +
-    '.ut-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:6px;}' +
-    '.ut-form label{font-family:"DM Mono",monospace;font-size:.56rem;color:var(--muted);display:flex;flex-direction:column;gap:3px;}' +
-    '.ut-form input,.ut-form select{font-family:"DM Mono",monospace;font-size:.74rem;padding:5px 7px;border:1.5px solid var(--border);border-radius:6px;background:var(--paper,#fff);color:var(--ink);}' +
-    '.ut-form .chk{flex-direction:row;align-items:center;font-size:.66rem;color:var(--ink);}' +
-    '.ut-acts{display:flex;gap:6px;margin-top:8px;justify-content:flex-end;}' +
+    '#ut-view{font-family:"DM Sans",sans-serif;color:var(--ink);}' +
+    '.uy-bar{display:flex;justify-content:flex-end;gap:6px;margin:-4px 0 6px;}' +
+    '.uy-ib{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--gold);background:none;color:var(--ink);font-size:.95rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}' +
+    '.uy-ib.on{background:var(--gold);}' +
+    '.uy-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:8px;}' +
+    '.uy-t{border:1px solid var(--border);border-radius:12px;padding:9px 9px 8px;background:#fff;color:#1a140a;box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer;min-width:0;position:relative;}' +
+    '.uy-t.on{border-color:var(--gold);box-shadow:0 0 0 1.5px var(--gold) inset;}' +
+    '.uy-t i{font-style:normal;font-size:1.05rem;}' +
+    '.uy-t b{display:block;font-family:"DM Mono",monospace;font-weight:500;font-size:.95rem;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+    '.uy-t b small{font-size:.6rem;color:var(--muted);margin-left:2px;}' +
+    '.uy-t span{display:block;font-family:"DM Mono",monospace;font-size:.58rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+    '.uy-t em{position:absolute;top:6px;right:8px;font-style:normal;font-size:.9rem;color:var(--gold);font-weight:700;}' +
+    '.uy-in{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1.5px solid var(--gold);border-radius:12px;padding:8px;margin-bottom:8px;background:#fff;color:#1a140a;box-shadow:0 1px 3px rgba(0,0,0,.08);}' +
+    '.uy-in input,.uy-in select{font-family:"DM Mono",monospace;font-size:.8rem;padding:7px 8px;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);min-width:0;}' +
+    '.uy-in .big{flex:1 1 110px;font-size:1rem;}' +
+    '.uy-in .full{flex:1 1 100%;font-size:.7rem;}' +
+    '.uy-in .half{flex:1 1 40%;font-size:.7rem;}' +
+    '.uy-in .sm{flex:1 1 70px;}' +
+    '.uy-ok{width:36px;height:36px;border-radius:50%;border:none;background:var(--gold);color:#fff;font-size:1.05rem;cursor:pointer;flex:none;}' +
+    '.uy-x{width:30px;height:30px;border-radius:50%;border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;flex:none;}' +
+    '.uy-chs{display:flex;gap:5px;flex-wrap:wrap;width:100%;}' +
+    '.uy-ch{border:1px solid var(--border);border-radius:14px;background:none;padding:4px 9px;font-size:.8rem;cursor:pointer;color:var(--ink);}' +
+    '.uy-ch.on{border-color:var(--gold);background:rgba(200,150,46,.15);}' +
+    '.uy-tg{display:inline-flex;align-items:center;gap:4px;font-family:"DM Mono",monospace;font-size:.62rem;color:var(--muted);cursor:pointer;user-select:none;}' +
+    '.uy-p{border:1px solid var(--border);border-radius:12px;background:#fff;color:#1a140a;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:6px;overflow:hidden;}' +
+    '.uy-ph{display:flex;align-items:center;gap:8px;padding:9px 10px;cursor:pointer;}' +
+    '.uy-ph .l{flex:1;min-width:0;}' +
+    '.uy-ph .l b{display:block;font-size:.8rem;font-weight:700;}' +
+    '.uy-ph .l span{display:block;font-family:"DM Mono",monospace;font-size:.6rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+    '.uy-ph .r{text-align:right;flex:none;}' +
+    '.uy-ph .r b{display:block;font-family:"DM Mono",monospace;font-size:.88rem;font-weight:500;}' +
+    '.uy-ph .r span{display:block;font-family:"DM Mono",monospace;font-size:.56rem;}' +
+    '.uy-paid{color:var(--sage,#4a7);}' +
+    '.uy-pd{border-top:1px dashed var(--border);padding:6px 10px 9px;}' +
+    '.uy-ln{display:flex;gap:6px;align-items:baseline;font-family:"DM Mono",monospace;font-size:.66rem;padding:3px 0;}' +
+    '.uy-ln .n{flex:1;min-width:0;}' +
+    '.uy-ln .c{min-width:62px;text-align:right;}' +
+    '.uy-ln .m{color:var(--muted);font-size:.58rem;}' +
+    '.uy-ln button{background:none;border:none;color:#c0392b;cursor:pointer;font-size:.75rem;padding:0 0 0 4px;}' +
+    '.uy-acts{display:flex;gap:6px;justify-content:flex-end;margin-top:6px;}' +
+    '.uy-ab{border:1.5px solid var(--gold);background:none;border-radius:14px;padding:4px 11px;font-family:"DM Mono",monospace;font-size:.64rem;font-weight:700;color:var(--ink);cursor:pointer;}' +
+    '.uy-ab.solid{background:var(--gold);}' +
+    '.uy-more{border-top:1px dashed var(--border);margin-top:4px;padding-top:4px;}' +
     '</style>';
 
-  var PANEL = '';   // '', 'reading', 'bill', 'prices', 'receipt'
+  var ENTRY = null, OPEN = '', SHOWALL = false, XP = true;
+  function tile(s, us, sv){
+    var last, sub = '';
+    if (sv === 'elec') {
+      var b = s.bills.filter(function(x){ return x.service === 'elec'; }).sort(function(a, c){ return a.to < c.to ? 1 : -1; })[0];
+      last = b ? eur(b.amount) : '\u2013'; sub = b ? dshort(b.from).replace(/ \d\d$/, '') + ' \u2192 ' + dshort(b.to) : '';
+    } else {
+      var r = s.readings.filter(function(x){ return x.meter === sv; }).sort(function(a, c){ return a.at < c.at ? 1 : -1; })[0];
+      var u = us.filter(function(x){ return x.meter === sv; }).sort(function(a, c){ return a.to < c.to ? 1 : -1; })[0];
+      last = r ? num(r.value) + '<small>' + UN[sv] + '</small>' : '\u2013';
+      if (u) sub = '+' + num(u.units) + ' \u00b7 ' + eur(u.cost) ;
+    }
+    var on = ENTRY && ENTRY.sv === sv && !ENTRY.any;
+    return '<div class="uy-t' + (on ? ' on' : '') + '" data-a="entry" data-sv="' + sv + '" title="' + SV[sv] + '"><i>' + IC[sv] + '</i><em>+</em><b>' + last + '</b><span>' + (sub || SV[sv]) + '</span></div>';
+  }
+  function entry(s){
+    if (!ENTRY) return '';
+    var sv = ENTRY.sv;
+    if (METERS.indexOf(sv) > -1) {
+      var r = s.readings.filter(function(x){ return x.meter === sv; }).sort(function(a, c){ return a.at < c.at ? 1 : -1; })[0];
+      return '<div class="uy-in"><span style="font-size:1.1rem">' + IC[sv] + '</span>' +
+        '<input id="uy-v" class="big" type="number" step="0.01" inputmode="decimal" placeholder="' + (r ? num(r.value) : '0') + ' ' + UN[sv] + '" autocomplete="off">' +
+        '<button class="uy-ok" data-a="saveR" title="Save">\u2713</button><button class="uy-x" data-a="close" title="Close">\u2715</button>' +
+        '<input id="uy-at" class="full" type="datetime-local" value="' + nowLocal() + '"></div>';
+    }
+    var d = new Date(), f = new Date(d.getFullYear(), d.getMonth() - 1, 1), t = new Date(d.getFullYear(), d.getMonth(), 0);
+    function iso(x){ return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
+    var chips = ENTRY.any ? '<div class="uy-chs">' + ['elec', 'gas', 'heat', 'water', 'waste', 'cold'].map(function(k){ return '<button class="uy-ch' + (k === sv ? ' on' : '') + '" data-a="svc" data-sv="' + k + '" title="' + SV[k] + '">' + IC[k] + '</button>'; }).join('') + '</div>' : '';
+    return '<div class="uy-in">' + chips + '<span style="font-size:1.1rem">' + IC[sv] + '</span>' +
+      '<input id="uy-a" class="big" type="number" step="0.01" inputmode="decimal" placeholder="\u20AC">' +
+      '<button class="uy-ok" data-a="saveB" title="Save">\u2713</button><button class="uy-x" data-a="close" title="Close">\u2715</button>' +
+      '<input id="uy-f" class="half" type="date" value="' + iso(f) + '" title="From"><input id="uy-t" class="half" type="date" value="' + iso(t) + '" title="To">' +
+      '<input id="uy-u" class="half" type="number" step="0.01" inputmode="decimal" placeholder="' + (UN[sv] || 'units') + '">' +
+      '<span class="uy-tg half" data-a="xp" title="Also record in Expenses">' + (XP ? '\u2611' : '\u2610') + ' Expenses</span></div>';
+  }
+  function prices(s){
+    return '<div class="uy-in">' +
+      ['heat', 'water', 'elec'].map(function(k){ return '<span style="font-size:1rem">' + IC[k] + '</span><input id="uy-p-' + k + '" class="sm" type="number" step="0.0001" value="' + s.rates[k] + '" title="\u20AC per ' + UN[k] + '">'; }).join('') +
+      '<input id="uy-p-name" style="flex:1 1 100%" value="' + esc(s.me.name) + '" title="Name on receipts">' +
+      '<input id="uy-p-addr" style="flex:1 1 100%" value="' + esc(s.me.addr) + '" title="Address on receipts">' +
+      '<span style="flex:1"></span><button class="uy-ok" data-a="saveP" title="Save">\u2713</button><button class="uy-x" data-a="close" title="Close">\u2715</button></div>';
+  }
+  function card(R){
+    var open = OPEN === R.key;
+    var chips = ORDER.filter(function(k){ return R.v[k]; }).map(function(k){ return IC[k] + ' ' + eur(R.v[k].cost); }).join('  ');
+    var h = '<div class="uy-p"><div class="uy-ph" data-a="open" data-k="' + R.key + '"><div class="l"><b>' + esc(R.label) + '</b><span>' + chips + '</span></div>' +
+      '<div class="r"><b>' + eur(R.total) + '</b>' + (R.paid ? '<span class="uy-paid">\u2713 ' + dshort(R.paid.date) + '</span>' : '') + '</div></div>';
+    if (open) {
+      h += '<div class="uy-pd">' + ORDER.filter(function(k){ return R.v[k]; }).map(function(k){ var c = R.v[k];
+        return '<div class="uy-ln"><span>' + IC[k] + '</span><span class="n">' + SV[k] + '</span><span class="m">' + (c.units ? num(c.units) + ' ' + UN[k] : '') + '</span><span class="c">' + eur(c.cost) + '</span></div>'; }).join('') +
+        '<div class="uy-more">' + R.items.map(function(it){
+          return '<div class="uy-ln m"><span>' + IC[it.sv] + '</span><span class="n">' + esc(it.text) + '</span><span>' + (it.units ? num(it.units) + ' ' + UN[it.sv] : '') + '</span><button data-a="del" data-kind="' + it.kind + '" data-id="' + it.id + '" title="Delete">\u2715</button></div>'; }).join('') + '</div>' +
+        '<div class="uy-acts">' +
+        (R.paid ? (R.paid.auto ? '<span class="uy-tg uy-paid">\u2713 ' + eur(R.paid.amount) + ' in Expenses</span>' : '<button class="uy-ab" data-a="unpay" data-k="' + R.key + '" title="Not paid">\u2713 Paid \u00b7 undo</button>') : '<button class="uy-ab" data-a="pay" data-k="' + R.key + '">\u20AC Paid</button>') +
+        '<button class="uy-ab solid" data-a="rcpt" data-k="' + R.key + '">\ud83e\uddfe Receipt</button></div></div>';
+    }
+    return h + '</div>';
+  }
   function render(){
     var v = document.getElementById('ut-view'); if (!v) return;
     pull();
     var s = get(), us = usage(s), P = periods(s), h = css;
-    function tb(p, lab){ return '<button type="button" class="ut-btn' + (PANEL === p ? ' solid' : '') + '" data-utp="' + p + '">' + lab + '</button>'; }
-    h += '<div class="ut-head">' + tb('reading', '+ Reading') + tb('bill', '+ Bill') + tb('receipt', '&#129534; Receipt') + tb('prices', '&#9881;') + '</div>';
-
-    // latest heating interval + this month
-    var lastHeat = us.filter(function(x){ return x.meter === 'heat'; }).sort(function(a, b){ return a.to < b.to ? 1 : -1; })[0];
-    var ym = nowLocal().slice(0, 7), cur = P.filter(function(r){ return r.key === ym; })[0];
-    h += '<div class="ut-hero">';
-    h += '<div class="ut-h dark"><span>' + mlabel(ym) + ' so far</span><b>' + eur(cur ? cur.total : 0) + '</b><small>' +
-      (cur ? ORDER.filter(function(k){ return cur.v[k]; }).map(function(k){ return SV[k] + ' ' + num(cur.v[k].units); }).join(' &middot; ') : 'No readings yet') + '</small></div>';
-    if (lastHeat) {
-      var perH = lastHeat.hours > 0 ? lastHeat.cost / lastHeat.hours : 0;
-      h += '<div class="ut-h lite"><span>Last heating reading</span><b>' + num(lastHeat.units) + ' u &middot; ' + eur(lastHeat.cost) + '</b><small>' +
-        (lastHeat.hours >= 0.05 ? num(lastHeat.hours) + ' h &middot; ' + eur(perH) + '/h' + (lastHeat.hours < 24 ? ' &middot; 7 h/day \u2248 ' + eur(perH * 7 * 30) + '/month' : '') : '') + '</small></div>';
-    }
-    h += '</div>';
-
-    if (PANEL === 'reading') {
-      h += '<div class="ut-card"><h4>NEW METER READING</h4><div class="ut-form">' +
-        '<label>Meter<select id="ut-r-m">' + METERS.map(function(m){ return '<option value="' + m + '">' + SV[m] + '</option>'; }).join('') + '</select></label>' +
-        '<label>Date &amp; time<input id="ut-r-at" type="datetime-local" value="' + nowLocal() + '"></label>' +
-        '<label>Meter shows<input id="ut-r-v" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 230"></label>' +
-        '</div><div class="ut-acts"><button class="ut-btn" onclick="utPanel(\'\')">Cancel</button><button class="ut-btn solid" onclick="utSaveReading()">Save</button></div></div>';
-    } else if (PANEL === 'bill') {
-      var d = new Date(), f = new Date(d.getFullYear(), d.getMonth(), 1), t = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-      function iso(x){ return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
-      h += '<div class="ut-card"><h4>NEW BILL</h4><div class="ut-form">' +
-        '<label>Service<select id="ut-b-s">' + ['elec', 'gas', 'heat', 'water', 'waste', 'cold'].map(function(k){ return '<option value="' + k + '">' + SV[k] + '</option>'; }).join('') + '</select></label>' +
-        '<label>From<input id="ut-b-f" type="date" value="' + iso(f) + '"></label>' +
-        '<label>To<input id="ut-b-t" type="date" value="' + iso(t) + '"></label>' +
-        '<label>Units<input id="ut-b-u" type="number" step="0.01" inputmode="decimal" placeholder="optional"></label>' +
-        '<label>Amount (\u20AC)<input id="ut-b-a" type="number" step="0.01" inputmode="decimal"></label>' +
-        '<label class="chk"><input id="ut-b-x" type="checkbox" checked> Add to Expenses</label>' +
-        '</div><div class="ut-acts"><button class="ut-btn" onclick="utPanel(\'\')">Cancel</button><button class="ut-btn solid" onclick="utSaveBill()">Save</button></div></div>';
-    } else if (PANEL === 'prices') {
-      h += '<div class="ut-card"><h4>PRICE PER UNIT &amp; RECEIPT DETAILS</h4><div class="ut-form">' +
-        '<label>Heating (\u20AC/u)<input id="ut-p-heat" type="number" step="0.0001" value="' + s.rates.heat + '"></label>' +
-        '<label>Hot water (\u20AC/u)<input id="ut-p-water" type="number" step="0.01" value="' + s.rates.water + '"></label>' +
-        '<label>Electricity (\u20AC/u)<input id="ut-p-elec" type="number" step="0.0001" value="' + s.rates.elec + '"></label>' +
-        '<label>Name<input id="ut-p-name" value="' + esc(s.me.name) + '"></label>' +
-        '<label style="grid-column:1/-1">Address<input id="ut-p-addr" value="' + esc(s.me.addr) + '"></label>' +
-        '</div><div class="ut-acts"><button class="ut-btn" onclick="utPanel(\'\')">Cancel</button><button class="ut-btn solid" onclick="utSavePrices()">Save</button></div></div>';
-    } else if (PANEL === 'receipt') {
-      var opts = P.slice().reverse().map(function(r){ return '<option value="' + r.key + '">' + esc(r.label) + '</option>'; }).join('');
-      h += '<div class="ut-card"><h4>RECEIPT</h4><div class="ut-form">' +
-        '<label>From<select id="ut-c-f">' + opts + '</select></label><label>To<select id="ut-c-t">' + opts.replace(/(<option value="[^"]+")(?![\s\S]*<option)/, '$1 selected') + '</select></label>' +
-        '</div><div class="ut-acts"><button class="ut-btn" onclick="utPanel(\'\')">Cancel</button><button class="ut-btn solid" onclick="utReceipt()">Open</button></div></div>';
-    }
-
-    // monthly table
-    h += '<div class="ut-card"><h4>BY PERIOD</h4><div class="ut-tw"><table class="ut-t"><thead><tr><th>PERIOD</th>' +
-      ORDER.map(function(k){ return '<th>' + SV[k].toUpperCase() + '</th>'; }).join('') + '<th>TOTAL</th></tr></thead><tbody>' +
-      (P.length ? P.map(function(r){
-        return '<tr><td>' + esc(r.label) + '</td>' + ORDER.map(function(k){ var c = r.v[k]; return '<td>' + (c ? eur(c.cost) + (c.units ? '<i>' + num(c.units) + ' u</i>' : '') : '') + '</td>'; }).join('') + '<td class="tot">' + eur(r.total) + '</td></tr>';
-      }).join('') : '<tr><td colspan="8">No data yet</td></tr>') + '</tbody></table></div></div>';
-
-    // recent readings and bills
-    var rs = s.readings.slice().sort(function(a, b){ return a.at < b.at ? 1 : -1; }).slice(0, 8);
-    h += '<div class="ut-card"><h4>RECENT READINGS</h4>' + (rs.length ? rs.map(function(r){
-      return '<div class="ut-rd"><span>' + r.at.replace('T', ' ') + '</span><b>' + SV[r.meter] + ' ' + num(r.value) + '</b><em></em><button title="Delete" onclick="utDel(\'readings\',\'' + r.id + '\')">&#10005;</button></div>';
-    }).join('') : '<div class="ut-rd"><em>None yet</em></div>') + '</div>';
-    var bs = s.bills.slice().sort(function(a, b){ return a.to < b.to ? 1 : -1; }).slice(0, 8);
-    h += '<div class="ut-card"><h4>RECENT BILLS</h4>' + (bs.length ? bs.map(function(b){
-      return '<div class="ut-rd"><span>' + b.from + ' \u2192 ' + b.to + '</span><b>' + SV[b.service] + '</b><em>' + (b.units ? num(b.units) + ' u &middot; ' : '') + eur(b.amount) + (b.exp ? ' &#10003;' : '') + '</em><button title="Delete" onclick="utDel(\'bills\',\'' + b.id + '\')">&#10005;</button></div>';
-    }).join('') : '<div class="ut-rd"><em>None yet</em></div>') + '</div>';
-
+    h += '<div class="uy-bar"><button class="uy-ib' + (ENTRY && ENTRY.any ? ' on' : '') + '" data-a="any" title="Add bill">+</button><button class="uy-ib' + (ENTRY && ENTRY.prices ? ' on' : '') + '" data-a="prices" title="Prices &amp; receipt details">\u2699</button></div>';
+    h += '<div class="uy-tiles">' + tile(s, us, 'heat') + tile(s, us, 'water') + tile(s, us, 'elec') + '</div>';
+    h += ENTRY && ENTRY.prices ? prices(s) : entry(s);
+    var shown = SHOWALL ? P : P.slice(0, 6);
+    h += shown.map(card).join('') || '';
+    if (P.length > shown.length) h += '<div style="text-align:center"><button class="uy-ab" data-a="all">+' + (P.length - shown.length) + '</button></div>';
+    var keep = {}; [].forEach.call(v.querySelectorAll('.uy-in input'), function(i){ if (i.id && i.value !== i.defaultValue) keep[i.id] = i.value; });
     v.innerHTML = h;
+    Object.keys(keep).forEach(function(id){ var i = document.getElementById(id); if (i) i.value = keep[id]; });
+    var f = document.getElementById('uy-v') || document.getElementById('uy-a'); if (f && ENTRY && !ENTRY.prices && !ENTRY.focused) { ENTRY.focused = 1; try { f.focus(); } catch(e) {} }
   }
 
   // ---------- actions ----------
-  function val(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; }
-  window.utPanel = function(p){ PANEL = PANEL === p ? '' : p; render(); };
-  window.utSaveReading = function(){
-    var s = get(), m = val('ut-r-m'), at = val('ut-r-at'), v = parseFloat(val('ut-r-v').replace(',', '.'));
-    if (!at || !(v >= 0)) return toast('Enter the date and what the meter shows');
-    var prev = s.readings.filter(function(r){ return r.meter === m && r.at < at; }).sort(function(a, b){ return a.at < b.at ? 1 : -1; })[0];
-    if (prev && v < prev.value) return toast('Lower than the last reading (' + num(prev.value) + ')');
-    s.readings.push({ id: nid(), meter: m, at: at, value: v, rate: s.rates[m] || 0, u: Date.now() });
-    put(s); PANEL = ''; render();
-    if (prev) { var u = r2(v - prev.value); toast(SV[m] + ': ' + num(u) + ' u \u00b7 ' + eur(u * (s.rates[m] || 0))); } else toast('Reading saved');
-  };
-  window.utSaveBill = function(){
-    var s = get(), sv = val('ut-b-s'), f = val('ut-b-f'), t = val('ut-b-t'), u = parseFloat(val('ut-b-u').replace(',', '.')), a = parseFloat(val('ut-b-a').replace(',', '.'));
-    if (!f || !t || t < f || !(a > 0)) return toast('Enter the period and amount');
+  function saveReading(){
+    var s = get(), sv = ENTRY.sv, at = val('uy-at'), v = fnum('uy-v');
+    if (!at || !(v >= 0)) return toast('Enter the meter value');
+    var prev = s.readings.filter(function(r){ return r.meter === sv && r.at < at; }).sort(function(a, b){ return a.at < b.at ? 1 : -1; })[0];
+    if (prev && v < prev.value) return toast('Lower than ' + num(prev.value));
+    s.readings.push({ id: nid(), meter: sv, at: at, value: v, rate: s.rates[sv] || 0, u: Date.now() });
+    put(s); ENTRY = null; render();
+    toast(prev ? IC[sv] + ' +' + num(r2(v - prev.value)) + ' ' + UN[sv] + ' \u00b7 ' + eur((v - prev.value) * (s.rates[sv] || 0)) : IC[sv] + ' saved');
+  }
+  function addExpense(desc, amount, src, date){
+    if (typeof loadData !== 'function' || typeof saveData !== 'function') return false;
+    var exps = loadData(); exps.push({ id: Date.now() + Math.random(), date: date || today(), desc: desc, amount: r2(amount), currency: 'EUR', category: 'Rent & Utilities', src: src });
+    saveData(exps); try { window.melMergePush && melMergePush(); } catch(e) {}
+    return true;
+  }
+  function saveBill(){
+    var s = get(), sv = ENTRY.sv, f = val('uy-f'), t = val('uy-t'), u = fnum('uy-u'), a = fnum('uy-a');
+    if (!f || !t || t < f || !(a > 0)) return toast('Enter the dates and \u20AC');
     var b = { id: nid(), service: sv, from: f, to: t, units: u > 0 ? u : 0, amount: r2(a), u: Date.now() };
-    var x = document.getElementById('ut-b-x');
-    if (x && x.checked && typeof loadData === 'function' && typeof saveData === 'function') {
-      var exps = loadData(), lab = f.slice(0, 7) === t.slice(0, 7) ? mlabel(t.slice(0, 7)) : mlabel(f.slice(0, 7)) + ' \u2013 ' + mlabel(t.slice(0, 7));
-      exps.push({ id: Date.now() + Math.random(), date: new Date().toISOString().slice(0, 10), desc: SV[sv] + ' bill ' + lab, amount: b.amount, currency: 'EUR', category: 'Rent & Utilities', src: 'utl:' + b.id });
-      saveData(exps); try { window.melMergePush && melMergePush(); } catch(e) {}
-      b.exp = 1;
-    }
-    s.bills.push(b); put(s); PANEL = ''; render(); toast(SV[sv] + ' bill saved' + (b.exp ? ' \u00b7 added to Expenses' : ''));
-  };
-  window.utSavePrices = function(){
+    if (XP && addExpense(SV[sv] + ' bill ' + keyOf(f, t).label, b.amount, 'utl:' + b.id)) b.exp = 1;
+    s.bills.push(b); put(s); ENTRY = null; OPEN = keyOf(f, t).key; render(); toast(IC[sv] + ' ' + eur(b.amount) + (b.exp ? ' \u00b7 Expenses' : ''));
+  }
+  function savePrices(){
     var s = get();
-    ['heat', 'water', 'elec'].forEach(function(k){ var x = parseFloat(val('ut-p-' + k)); if (x >= 0) s.rates[k] = x; });
-    s.me = { name: val('ut-p-name'), addr: val('ut-p-addr') }; s.ru = Date.now();
-    put(s); PANEL = ''; render(); toast('Saved');
-  };
-  window.utDel = function(kind, id){
-    var s = get(), it = s[kind].filter(function(x){ return x.id === id; })[0]; if (!it) return;
-    var ask = 'Delete this ' + (kind === 'bills' ? 'bill' : 'reading') + '?' + (it.exp ? ' Its expense stays in Expenses.' : '');
+    ['heat', 'water', 'elec'].forEach(function(k){ var x = fnum('uy-p-' + k); if (x >= 0) s.rates[k] = x; });
+    s.me = { name: val('uy-p-name'), addr: val('uy-p-addr') }; s.ru = Date.now();
+    put(s); ENTRY = null; render(); toast('\u2713');
+  }
+  function del(kind, id){
+    var s = get();
     var go = function(){ s[kind] = s[kind].filter(function(x){ return x.id !== id; }); s.dead[id] = Date.now(); put(s); render(); };
-    if (window.melAsk) melAsk(ask).then(function(ok){ if (ok) go(); }); else if (confirm(ask)) go();
-  };
-  window.utReceipt = function(){
-    var s = get(), P = periods(s), f = val('ut-c-f'), t = val('ut-c-t');
-    var keys = P.map(function(r){ return r.key; }), i = keys.indexOf(f), j = keys.indexOf(t); if (i < j) { var k = i; i = j; j = k; }
-    var sel = P.slice(j, i + 1), lines = {}, tot = 0;
-    sel.forEach(function(r){ ORDER.forEach(function(sv){ var c = r.v[sv]; if (!c) return; var L = lines[sv] || (lines[sv] = { units: 0, cost: 0 }); L.units = r2(L.units + c.units); L.cost = r2(L.cost + c.cost); }); tot = r2(tot + r.total); });
+    if (window.melAsk) melAsk('Delete this ' + (kind === 'bills' ? 'bill' : 'reading') + '?').then(function(ok){ if (ok) go(); }); else if (confirm('Delete?')) go();
+  }
+  function pay(key){
+    var s = get(), R = periods(s).filter(function(r){ return r.key === key; })[0]; if (!R) return;
+    var p = { id: nid(), key: key, date: today(), amount: R.total, u: Date.now() };
+    s.pays.push(p); put(s);
+    addExpense('Utilities ' + R.label, R.total, 'utp:' + p.id);
+    render(); toast('\u2713 ' + eur(R.total) + ' \u00b7 Expenses');
+  }
+  function unpay(key){
+    var s = get(), p = s.pays.filter(function(x){ return x.key === key; })[0]; if (!p) return;
+    s.pays = s.pays.filter(function(x){ return x !== p; }); s.dead[p.id] = Date.now(); put(s); render(); toast('Its expense stays in Expenses');
+  }
+
+  function receipt(key){
+    var s = get(), R = periods(s).filter(function(r){ return r.key === key; })[0]; if (!R) return;
     var ES = { elec: 'Electricidad', water: 'Agua caliente', heat: 'Calefacci\u00f3n el\u00e9ctrica', waste: 'Basura y saneamiento', cold: 'Agua fr\u00eda consumo', gas: 'Gas' };
     var MES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-    var a = sel.length ? sel[sel.length - 1].key.split('_')[0] : '', z = sel.length ? sel[0].key.split('_').pop() : '';
     function mes(ym){ return MES[+ym.slice(5, 7) - 1]; }
-    var pm, py;
-    if (!a) { pm = ''; py = ''; }
-    else if (a === z) { pm = mes(a); py = a.slice(0, 4); }
+    var a = R.a, z = R.z, pm, py;
+    if (a === z) { pm = mes(a); py = a.slice(0, 4); }
     else if (a.slice(0, 4) === z.slice(0, 4)) { pm = mes(a) + ' a ' + mes(z); py = a.slice(0, 4); }
     else { pm = mes(a) + ' ' + a.slice(0, 4) + ' a ' + mes(z); py = z.slice(0, 4); }
-    var d = new Date(), today = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-    var show = ['elec', 'water', 'heat', 'waste', 'cold'].concat(lines.gas ? ['gas'] : []);
+    var d = new Date(), fecha = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+    var show = ['elec', 'water', 'heat', 'waste', 'cold'].concat(R.v.gas ? ['gas'] : []);
     function money(x){ return '\u20AC' + (+x || 0).toFixed(2); }
-    var rows = show.map(function(sv){ var L = lines[sv];
-      return '<tr><td class="lb">' + ES[sv] + '</td><td>' + (L && L.units ? num(L.units) : '') + '</td><td>' + (L && L.units ? money(s.rates[sv] != null && Math.abs(L.units * s.rates[sv] - L.cost) <= 0.02 ? s.rates[sv] : L.cost / L.units) : '') + '</td><td>' + (L && L.cost ? money(L.cost) : 'Nil') + '</td></tr>'; }).join('');
-    var css = 'body{margin:0;padding:28px 16px;background:#fff;font-family:"EB Garamond",Garamond,Georgia,serif;color:#111;}' +
-      '.r{max-width:600px;margin:0 auto;border-collapse:collapse;width:100%;font-size:17px;}' +
-      '.r td{padding:5px 8px;text-align:center;}' +
-      '.hd td{background:#21468b;color:#fff;font-weight:700;font-size:19px;padding:16px 8px;}' +
-      '.tl td{background:#1b4d57;color:#fff;}' +
-      '.lb{background:#21468b;color:#fff;text-align:left!important;width:30%;}' +
-      '.tl .lb{background:#1b4d57;}' +
-      '.mr td{background:#6c1a40;color:#fff;}' +
-      '.mr td:first-child{text-align:center;}' +
-      '.tot td{background:#6c1a40;color:#fff;}.tot td:first-child{text-align:left;}' +
-      '.addr{text-align:left!important;}' +
-      '.pill{display:inline-block;border-radius:12px;padding:1px 14px;color:#fff;min-width:110px;}' +
-      '.p1{background:#21468b;margin-right:22px;min-width:120px;}.p2{background:#444;}' +
+    var rows = show.map(function(sv){ var L = R.v[sv];
+      var pr = L && L.units ? (s.rates[sv] != null && Math.abs(L.units * s.rates[sv] - L.cost) <= 0.02 ? s.rates[sv] : L.cost / L.units) : null;
+      return '<tr><td class="lb">' + ES[sv] + '</td><td>' + (L && L.units ? num(L.units) : '') + '</td><td>' + (pr != null ? money(pr) : '') + '</td><td>' + (L && L.cost ? money(L.cost) : 'Nil') + '</td></tr>'; }).join('');
+    var st = 'body{margin:0;padding:28px 16px;background:#fff;font-family:"EB Garamond",Garamond,Georgia,serif;color:#111;}' +
+      '.r{max-width:600px;margin:0 auto;border-collapse:collapse;width:100%;font-size:17px;}.r td{padding:5px 8px;text-align:center;}' +
+      '.hd td{background:#21468b;color:#fff;font-weight:700;font-size:19px;padding:16px 8px;}.tl td{background:#1b4d57;color:#fff;}' +
+      '.lb{background:#21468b;color:#fff;text-align:left!important;width:30%;}.tl .lb{background:#1b4d57;}.mr td{background:#6c1a40;color:#fff;}' +
+      '.tot td{background:#6c1a40;color:#fff;}.tot td:first-child{text-align:left;}.addr{text-align:left!important;}' +
+      '.pill{display:inline-block;border-radius:12px;padding:1px 14px;color:#fff;}.p1{background:#21468b;margin-right:22px;min-width:120px;}.p2{background:#444;min-width:80px;}' +
       '.btn{display:block;margin:22px auto 0;font:16px "EB Garamond",Georgia,serif;padding:6px 18px;border:1px solid #21468b;background:#fff;color:#21468b;border-radius:16px;cursor:pointer;}' +
       '@media print{.btn{display:none}body{padding:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
     var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recibo de Servicios</title>' +
-      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;700&display=swap"><style>' + css + '</style></head><body>' +
-      '<table class="r">' +
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;700&display=swap"><style>' + st + '</style></head><body><table class="r">' +
       '<tr class="hd"><td colspan="4">Recibo de Servicios</td></tr>' +
       '<tr class="tl"><td class="lb">Nombre y apellido</td><td colspan="3"><b>' + esc(s.me.name) + '</b></td></tr>' +
       '<tr><td class="lb">Direcci\u00f3n</td><td colspan="3" class="addr">' + esc(s.me.addr) + '</td></tr>' +
       '<tr><td class="lb">Periodo</td><td colspan="3" class="addr"><span class="pill p1">' + esc(pm) + '</span><span class="pill p2">' + esc(py) + '</span></td></tr>' +
-      '<tr class="tl"><td class="lb">Fecha del recibo</td><td colspan="3">' + today + '</td></tr>' +
-      '<tr class="mr"><td>Descripci\u00f3n</td><td>Unidad</td><td>Precio</td><td>Importe</td></tr>' +
-      rows +
-      '<tr class="tot"><td>Total</td><td></td><td></td><td>' + money(tot) + '</td></tr>' +
-      '</table><button class="btn" onclick="print()">Imprimir / Guardar PDF</button><\/body><\/html>';
+      '<tr class="tl"><td class="lb">Fecha del recibo</td><td colspan="3">' + fecha + '</td></tr>' +
+      '<tr class="mr"><td>Descripci\u00f3n</td><td>Unidad</td><td>Precio</td><td>Importe</td></tr>' + rows +
+      '<tr class="tot"><td>Total</td><td></td><td></td><td>' + money(R.total) + '</td></tr></table>' +
+      '<button class="btn" onclick="print()">Imprimir / Guardar PDF</button><\/body><\/html>';
     var w = window.open('', '_blank');
     if (w) { w.document.open(); w.document.write(html); w.document.close(); }
     else { var b = new Blob([html], { type: 'text/html' }), a2 = document.createElement('a'); a2.href = URL.createObjectURL(b); a2.download = 'recibo-servicios.html'; a2.click(); }
-    PANEL = ''; render();
-  };
-  // ---------- Budget switch: add Utilities next to Budget / Loans / Personal ----------
+  }
+
+  document.addEventListener('click', function(e){
+    var t = e.target.closest && e.target.closest('#ut-view [data-a]'); if (!t) return;
+    var a = t.getAttribute('data-a'), sv = t.getAttribute('data-sv'), k = t.getAttribute('data-k');
+    e.preventDefault(); e.stopPropagation();
+    if (a === 'entry') ENTRY = ENTRY && ENTRY.sv === sv && !ENTRY.any ? null : { sv: sv };
+    else if (a === 'any') ENTRY = ENTRY && ENTRY.any ? null : { sv: 'elec', any: 1 };
+    else if (a === 'svc') { ENTRY.sv = sv; }
+    else if (a === 'prices') ENTRY = ENTRY && ENTRY.prices ? null : { prices: 1 };
+    else if (a === 'close') { ENTRY = null; var vv = document.getElementById('ut-view'); if (vv) [].forEach.call(vv.querySelectorAll('.uy-in input'), function(i){ i.value = i.defaultValue; }); }
+    else if (a === 'xp') XP = !XP;
+    else if (a === 'saveR') return saveReading();
+    else if (a === 'saveB') return saveBill();
+    else if (a === 'saveP') return savePrices();
+    else if (a === 'open') OPEN = OPEN === k ? '' : k;
+    else if (a === 'del') return del(t.getAttribute('data-kind'), t.getAttribute('data-id'));
+    else if (a === 'pay') return pay(k);
+    else if (a === 'unpay') return unpay(k);
+    else if (a === 'rcpt') return receipt(k);
+    else if (a === 'all') SHOWALL = true;
+    render();
+  }, true);
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter' || !e.target.closest || !e.target.closest('#ut-view .uy-in')) return;
+    e.preventDefault(); if (document.getElementById('uy-v')) saveReading(); else if (document.getElementById('uy-a')) saveBill(); else savePrices();
+  }, true);
+
+  // ---------- Budget switch ----------
   function mode(){ try { return localStorage.getItem('bl_mode') || 'budget'; } catch(e) { return 'budget'; } }
   function fix(){
     var p = document.getElementById('panel-budget'), sw = document.getElementById('bl-switch'); if (!p || !sw) return;
@@ -28618,10 +28677,11 @@ window.melBankName=function(c){return get()[String(c||'').toUpperCase()]||''};se
       var ref = sw.querySelector('button'), b = document.createElement('button');
       b.id = 'ut-sw'; b.setAttribute('data-m', 'utilities'); b.setAttribute('onclick', "blMode('utilities')");
       if (ref) b.setAttribute('style', ref.getAttribute('style') || '');
-      b.innerHTML = '&#9889; Uty'; sw.appendChild(b);
+      b.innerHTML = '\u26a1 Uty'; sw.appendChild(b);
     }
     var v = document.getElementById('ut-view'); if (!v) { v = document.createElement('div'); v.id = 'ut-view'; p.appendChild(v); }
     var on = mode() === 'utilities';
+    document.body.classList.toggle('ut-on', on);
     v.style.display = on ? '' : 'none';
     [].forEach.call(sw.children, function(b){ var act = b.getAttribute('data-m') === mode(); b.style.background = act ? 'var(--gold)' : 'transparent'; b.style.opacity = act ? '1' : '.65'; });
     if (on) {
@@ -28631,27 +28691,36 @@ window.melBankName=function(c){return get()[String(c||'').toUpperCase()]||''};se
   }
   function hook(){
     if (typeof window.blMode === 'function' && !window.blMode._ut) {
-      var o = window.blMode; window.blMode = function(m){ var r = o.apply(this, arguments); try { fix(); if (m === 'utilities') render(); } catch(e) { console.warn('utilities', e); } return r; }; window.blMode._ut = 1;
+      var o = window.blMode; window.blMode = function(m){ var r = o.apply(this, arguments); try { fix(); if (m === 'utilities') render(); } catch(e) { console.warn('uty', e); } return r; }; window.blMode._ut = 1;
     }
     if (typeof window.renderBudget === 'function' && !window.renderBudget._ut) {
       var rb = window.renderBudget; window.renderBudget = function(){ var r = rb.apply(this, arguments); try { fix(); } catch(e) {} return r; }; window.renderBudget._ut = 1;
     }
     fix();
   }
-  hook(); var n = 0, t = setInterval(function(){ hook(); if (++n > 40) clearInterval(t); }, 500);
-  window.utRender = render;
-  document.addEventListener('click', function(e){
-    var b = e.target.closest && e.target.closest('#ut-view [data-utp]'); if (!b) return;
-    e.preventDefault(); e.stopPropagation(); window.utPanel(b.getAttribute('data-utp'));
-  }, true);
-  // keep the Utilities view visible in its own mode, whatever other Budget scripts do to it
+  hook(); var n = 0, tm = setInterval(function(){ hook(); if (++n > 40) clearInterval(tm); }, 500);
+  var gcss = document.createElement('style');
+  gcss.textContent = 'body.ut-on #panel-budget #ut-view{display:block!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;position:relative;z-index:5;}body.ut-on #panel-budget #ut-view *{pointer-events:auto!important;}';
+  document.head.appendChild(gcss);
   setInterval(function(){
-    var v = document.getElementById('ut-view'); if (!v || v._utg) return; v._utg = 1;
-    new MutationObserver(function(){ var on = mode() === 'utilities', want = on ? '' : 'none'; if (v.style.display !== want) v.style.display = want; if (on && !v.innerHTML) render(); }).observe(v, { attributes: true, attributeFilter: ['style'] });
-    if (mode() === 'utilities') { v.style.display = ''; if (!v.innerHTML) render(); }
-  }, 500);
-  var utCss = document.createElement('style'); utCss.textContent = 'body.ut-on #panel-budget #ut-view{display:block!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;position:relative;z-index:5;}body.ut-on #panel-budget #ut-view *{pointer-events:auto!important;}'; document.head.appendChild(utCss);
-  setInterval(function(){ document.body.classList.toggle('ut-on', mode() === 'utilities'); }, 250);
+    var on = mode() === 'utilities'; document.body.classList.toggle('ut-on', on);
+    var v = document.getElementById('ut-view'); if (v && on && !v.innerHTML) render();
+  }, 300);
+  window.utRender = render;
+  // keyboard: U opens Budget > Uty
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'u' && e.key !== 'U') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    e.preventDefault();
+    var p = document.getElementById('panel-budget');
+    if (p && p.offsetParent === null) {
+      var nav = [].filter.call(document.querySelectorAll('[onclick]'), function(x){ return /['"]budget['"]/i.test(x.getAttribute('onclick')) && !/blMode/.test(x.getAttribute('onclick')); })[0];
+      if (nav) nav.click();
+    }
+    setTimeout(function(){ if (typeof window.blMode === 'function') window.blMode('utilities'); }, 60);
+  });
 })();
 </script>
 </body>
