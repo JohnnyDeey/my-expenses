@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
     if ('caches' in window) {
       caches.keys().then(function(keys) {
         keys.forEach(function(key) {
-          if (!key.startsWith('mel-v2.19.17')) {
+          if (!key.startsWith('mel-v2.19.18')) {
             caches.delete(key);
             console.log('Deleted old cache:', key);
           }
@@ -19016,7 +19016,7 @@ function toggleAppTheme() {
   }
 })();
 
-var APP_VERSION = '2.19.17';
+var APP_VERSION = '2.19.18';
 // Dynamically update all version displays
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('#app-version-display').forEach(function(el) {
@@ -27318,7 +27318,7 @@ input[placeholder^="Search name"]{ flex:1 1 160px; min-width:0 !important; width
     try { localStorage.setItem('mel_case_' + m, step); } catch(e) {}
     var k = M.key(), data = M.load(), n = 0;
     data.forEach(function(e){
-      if (!e.desc) return;
+      if (!e.desc || String(e.date || '').slice(0, 7) !== k) return;
       var v = tf(e.desc, step); if (v !== e.desc) { e.desc = v; n++; }
     });
     if (n) M.save(data);
